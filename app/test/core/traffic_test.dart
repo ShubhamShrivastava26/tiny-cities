@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tiny_cities/core/test_layout.dart';
+import 'package:tiny_cities/core/slab.dart';
 import 'package:tiny_cities/core/traffic.dart';
 
 void main() {

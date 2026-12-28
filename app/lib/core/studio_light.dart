@@ -37,6 +37,12 @@ class StudioRoom {
       );
 
   final List<double> _top, _horizon, _low, _panelColor;
+
+  /// Linear RGB from the ceiling, the middle and the floor.
+  List<double> get top => _top;
+  List<double> get horizon => _horizon;
+  List<double> get low => _low;
+  List<double> get panelColor => _panelColor;
   final List<LightPanel> panels;
 
   /// The light arriving from direction ([x], [y], [z]), which has length 1.

@@ -2,7 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiny_cities/core/camera_rig.dart';
-import 'package:tiny_cities/core/test_layout.dart';
+import 'package:tiny_cities/core/cities/speed_city.dart';
+import 'package:tiny_cities/core/slab.dart';
 
 void main() {
   test('the whole slab fits a phone at every angle', () {
@@ -43,14 +44,12 @@ void main() {
     // Sunlight drops 34 units for every 33.1 it travels sideways.
     final (sx, sy, sz) = CameraRig.sunAt(0);
     final slope = math.sqrt(sx * sx + sz * sz) / -sy;
-    final layout = TestLayout.build();
-    for (final mesh in layout.fixed) {
-      final p = mesh.positions;
-      for (var i = 0; i < p.length; i += 3) {
-        final out = math.sqrt(p[i] * p[i] + p[i + 2] * p[i + 2]);
-        final shadow = out + (p[i + 1] + slabThickness) * slope;
-        expect(shadow, lessThan(shadowReach));
-      }
+    final p = SpeedCity.build().still.positions;
+    var furthest = 0.0;
+    for (var i = 0; i < p.length; i += 3) {
+      final out = math.sqrt(p[i] * p[i] + p[i + 2] * p[i + 2]);
+      furthest = math.max(furthest, out + (p[i + 1] + slabThickness) * slope);
     }
+    expect(furthest, lessThan(shadowReach));
   });
 }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiny_cities/core/mesh_builder.dart';
+import 'package:tiny_cities/core/outline.dart';
 
 /// Signed volume; positive when every face winds outward.
 double volume(MeshData mesh) {
@@ -61,10 +62,11 @@ void main() {
 
   test('a rounded plate is closed and faces outward', () {
     final outline = roundedRect(-2, -1, 2, 1, 0.5);
-    final mesh = (MeshBuilder()..plate(outline, -1, 1, 0xffffff, chamfer: 0.1))
-        .build();
-    final corners = (4 - math.pi) * 0.25;
-    expect(volume(mesh), inExclusiveRange(7.2, 8 - corners));
+    final mesh =
+        (MeshBuilder()..plate(outline, -1, 0xffffff, height: 1, bevel: 0.1))
+            .build();
+    // The bevel swells the plate by its own size, sideways and downwards.
+    expect(volume(mesh), inExclusiveRange(8, 4.2 * 2.2 * 1.1));
     expectSound(mesh);
   });
 

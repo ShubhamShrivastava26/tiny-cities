@@ -2,14 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter_scene/scene.dart' show ReducedMotionPolicy, SceneView;
 import 'package:material_ui/material_ui.dart';
 
-import '../core/camera_rig.dart';
+import '../core/city.dart';
 import '../core/frame_stats.dart';
 import '../core/motion.dart';
 import '../core/palette.dart';
-import '../render/test_scene.dart';
+import '../render/city_scene.dart';
+import '../render/city_view.dart';
 import 'bench_plan.dart';
 
 /// Starts the speed test on launch, so it can be run without touching the
@@ -19,12 +19,15 @@ const _autoStart = bool.fromEnvironment('AUTO_BENCH');
 /// Shortens every step, to check the test itself.
 const _quick = bool.fromEnvironment('QUICK_BENCH');
 
-/// Runs the shorter comparison of settings instead of the full test.
+/// Compares a few settings instead of running the full test.
 const _compare = bool.fromEnvironment('COMPARE_BENCH');
 const _plan = _compare ? comparePlan : benchPlan;
 
 class BenchScreen extends StatefulWidget {
   const BenchScreen({super.key});
+
+  /// Whether the test should run by itself as soon as the app opens.
+  static const startsAlone = _autoStart;
 
   @override
   State<BenchScreen> createState() => _BenchScreenState();
@@ -34,11 +37,9 @@ class _BenchScreenState extends State<BenchScreen> {
   static const _settleSeconds = 2.0;
 
   final TurnMotion _motion = TurnMotion();
-  TestScene? _scene;
+  CityScene? _scene;
   Object? _error;
-  CameraRig _rig = CameraRig(0.5);
   double _time = 0;
-  Duration? _lastMove;
 
   RenderOptions _options = const RenderOptions();
   int? _step;
@@ -51,7 +52,7 @@ class _BenchScreenState extends State<BenchScreen> {
   void initState() {
     super.initState();
     SchedulerBinding.instance.addTimingsCallback(_onTimings);
-    TestScene.load().then(
+    CityScene.load(City.speed).then(
       (scene) {
         if (!mounted) return scene.dispose();
         setState(() => _scene = scene);
@@ -169,54 +170,25 @@ class _BenchScreenState extends State<BenchScreen> {
     final scene = _scene;
     return Scaffold(
       backgroundColor: const Color(0xff000000 | Palette.backdrop),
-      body: LayoutBuilder(
-        builder: (context, box) {
-          _rig = CameraRig(box.maxWidth / box.maxHeight);
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              if (scene != null) _city(scene, box.maxWidth),
-              if (scene == null)
-                Center(
-                  child: Text(
-                    _error == null ? 'Building…' : 'Could not start: $_error',
-                  ),
-                ),
-              if (scene != null) SafeArea(child: _controls()),
-              if (_done) SafeArea(child: _report()),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _city(TestScene scene, double width) {
-    return GestureDetector(
-      onHorizontalDragStart: _step != null
-          ? null
-          : (details) {
-              _lastMove = details.sourceTimeStamp;
-              _motion.press();
-            },
-      onHorizontalDragUpdate: (details) {
-        final now = details.sourceTimeStamp;
-        final last = _lastMove;
-        final dt = now == null || last == null
-            ? 1 / 60
-            : (now - last).inMicroseconds / 1e6;
-        _lastMove = now;
-        _motion.drag(details.primaryDelta! / width, dt, slim: _rig.slim);
-      },
-      onHorizontalDragEnd: (details) =>
-          _motion.release(stopped: details.primaryVelocity == 0),
-      onHorizontalDragCancel: () => _motion.release(stopped: true),
-      child: SceneView(
-        scene.scene,
-        cameraBuilder: (_) => scene.camera(_rig, _motion.yaw),
-        onTick: _onTick,
-        // The test must run the same whatever the phone's settings.
-        reducedMotion: ReducedMotionPolicy.ignore,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (scene != null)
+            CityView(
+              scene: scene,
+              motion: _motion,
+              onTick: _onTick,
+              touch: _step == null,
+            )
+          else
+            Center(
+              child: Text(
+                _error == null ? 'Building…' : 'Could not start: $_error',
+              ),
+            ),
+          if (scene != null) SafeArea(child: _controls()),
+          if (_done) SafeArea(child: _report()),
+        ],
       ),
     );
   }
@@ -245,23 +217,8 @@ class _BenchScreenState extends State<BenchScreen> {
                   FilterChip(
                     label: const Text('Shadows'),
                     selected: _options.shadows,
-                    onSelected: (on) => setState(
-                      () => _setOptions(
-                        RenderOptions(shadows: on, look: _options.look),
-                      ),
-                    ),
-                  ),
-                  FilterChip(
-                    label: const Text('Light material'),
-                    selected: _options.look == Look.light,
-                    onSelected: (on) => setState(
-                      () => _setOptions(
-                        RenderOptions(
-                          shadows: _options.shadows,
-                          look: on ? Look.light : Look.standardFull,
-                        ),
-                      ),
-                    ),
+                    onSelected: (on) =>
+                        setState(() => _setOptions(RenderOptions(shadows: on))),
                   ),
                   FilledButton(
                     onPressed: _startBench,

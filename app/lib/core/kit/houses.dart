@@ -1,0 +1,250 @@
+import '../mesh_builder.dart';
+import '../palette.dart';
+import 'details.dart';
+import 'trees.dart';
+
+/// Height of one floor.
+const _floor = 1.06;
+
+extension Houses on MeshBuilder {
+  /// A striped awning over a shop, [out] deep.
+  void awning(
+    double x,
+    double y,
+    double z,
+    double width,
+    int color, {
+    double out = 0.5,
+  }) {
+    const stripes = 5;
+    final u = width / stripes;
+    for (var i = 0; i < stripes; i++) {
+      final m = x + (i - 2) * u;
+      final stripe = i.isOdd ? Palette.white : color;
+      final (left, right) = (m - u / 2, m + u / 2);
+      polygon(
+        [
+          [left, y, z],
+          [right, y, z],
+          [right, y - 0.2, z + out],
+          [left, y - 0.2, z + out],
+        ],
+        stripe,
+        [m, y - 3, z],
+      );
+      polygon(
+        [
+          [left, y - 0.2, z + out],
+          [right, y - 0.2, z + out],
+          [right, y - 0.3, z + out],
+          [left, y - 0.3, z + out],
+        ],
+        stripe,
+        [m, y - 0.3, z],
+      );
+    }
+  }
+
+  /// Evenly spaced windows on every floor and side, leaving the front of the
+  /// ground floor free.
+  void facade(
+    double width,
+    double depth,
+    int floors,
+    Detail kind,
+    double windowWidth,
+    double windowHeight,
+    double gap, {
+    double floor = _floor,
+  }) {
+    for (var i = 0; i < floors; i++) {
+      for (var side = 0; side < 4; side++) {
+        if (i == 0 && side == 0) continue;
+        final length = side.isOdd ? depth : width;
+        final count = (length / gap).round().clamp(1, 99);
+        for (var j = 0; j < count; j++) {
+          final (x, z) = onSide(
+            width,
+            depth,
+            side,
+            (j - (count - 1) / 2) * length / count,
+          );
+          window(kind, x, i * floor + 0.3, z, windowWidth, windowHeight, side);
+        }
+      }
+    }
+  }
+
+  /// The front of the ground floor: a shop with an awning in the colour
+  /// [shop], or a plain door between two windows.
+  void groundFloor(
+    double width,
+    double depth, {
+    int? shop,
+    Detail door = Detail.woodDoor,
+  }) {
+    final z = depth / 2;
+    if (shop != null) {
+      window(
+        Detail.shop,
+        width * 0.14,
+        0.1,
+        z,
+        width * 0.58,
+        0.72,
+        0,
+        lit: true,
+      );
+      detail(door, -width * 0.33, 0, z, 0.62, 0.88);
+      awning(width * 0.14, 1.02, z, width * 0.64, shop);
+      return;
+    }
+    detail(door, 0, 0, z, 0.7, 0.9);
+    if (width <= 1.9) return;
+    for (final s in const [-1, 1]) {
+      window(Detail.sash, s * width * 0.32, 0.22, z, 0.62, 0.66, 0);
+    }
+  }
+
+  /// A flat roof at height [y] with a toothed cornice and a low wall.
+  void flatRoof(
+    double width,
+    double depth,
+    double y,
+    int color, {
+    int rim = Palette.paper,
+  }) {
+    for (var side = 0; side < 4; side++) {
+      final length = side.isOdd ? depth : width;
+      final n = (length / 0.24).round();
+      for (var i = 0; i < n; i++) {
+        final (x, z) = onSide(
+          width,
+          depth,
+          side,
+          (i - (n - 1) / 2) * length / n,
+          0.05,
+        );
+        box(x, y - 0.13, z, 0.09, 0.11, 0.09, rim, bevel: 0);
+      }
+    }
+    box(0, y - 0.02, 0, width + 0.22, 0.13, depth + 0.22, rim, bevel: 0.03);
+    box(0, y + 0.1, 0, width + 0.02, 0.02, depth + 0.02, color, bevel: 0);
+    for (final s in const [-1, 1]) {
+      final z = s * (depth / 2 + 0.04), x = s * (width / 2 + 0.04);
+      box(0, y + 0.1, z, width + 0.22, 0.16, 0.12, rim, bevel: 0);
+      box(x, y + 0.1, 0, 0.12, 0.16, depth + 0.22, rim, bevel: 0);
+    }
+  }
+
+  void waterTank(double x, double y, double z) {
+    cylinder(x, y, z, 0.24, 0.42, Palette.slate, sides: 16);
+    cylinder(x, y + 0.42, z, 0.24, 0.08, Palette.slate, top: 0.1, sides: 16);
+  }
+
+  void roofHut(double x, double y, double z) {
+    box(x, y, z, 0.8, 0.62, 0.7, Palette.paper, bevel: 0.03);
+    box(x, y + 0.62, z, 0.94, 0.07, 0.84, Palette.stone, bevel: 0);
+  }
+
+  /// Kolkata's houses: green shutters, a balcony on every other one, and a
+  /// hut, tank or garden on the roof depending on [variant].
+  void bengalHouse(
+    double width,
+    double depth,
+    int floors,
+    int walls,
+    int roof, {
+    int? shop,
+    int variant = 0,
+  }) {
+    final h = floors * _floor;
+    box(0, 0, 0, width, h, depth, walls, bevel: 0.04);
+    for (var i = 1; i < floors; i++) {
+      box(
+        0,
+        i * _floor - 0.05,
+        0,
+        width + 0.08,
+        0.07,
+        depth + 0.08,
+        Palette.paper,
+        bevel: 0,
+      );
+    }
+    facade(width, depth, floors, Detail.shuttersTeal, 0.74, 0.68, 0.98);
+    groundFloor(width, depth, shop: shop);
+    if (floors > 1 && variant.isEven) {
+      final z = depth / 2;
+      box(
+        0,
+        _floor - 0.04,
+        z + 0.22,
+        width * 0.84,
+        0.08,
+        0.46,
+        Palette.paper,
+        bevel: 0,
+      );
+      box(
+        0,
+        _floor + 0.04,
+        z + 0.43,
+        width * 0.84,
+        0.24,
+        0.05,
+        Palette.slate,
+        bevel: 0,
+      );
+      for (final s in const [-1, 1]) {
+        box(
+          s * width * 0.42,
+          _floor + 0.04,
+          z + 0.22,
+          0.05,
+          0.24,
+          0.44,
+          Palette.slate,
+          bevel: 0,
+        );
+      }
+    }
+    flatRoof(width, depth, h, roof);
+    switch (variant % 3) {
+      case 0:
+        roofHut(-width * 0.18, h + 0.12, -depth * 0.16);
+      case 1:
+        waterTank(width * 0.24, h + 0.12, -depth * 0.22);
+      default:
+        box(
+          -width * 0.12,
+          h + 0.12,
+          depth * 0.06,
+          width * 0.6,
+          0.12,
+          depth * 0.5,
+          Palette.wood,
+          bevel: 0.02,
+        );
+        box(
+          -width * 0.12,
+          h + 0.2,
+          depth * 0.06,
+          width * 0.54,
+          0.06,
+          depth * 0.44,
+          Palette.lawn,
+          bevel: 0,
+        );
+        for (final (j, u) in const [-0.3, -0.05, 0.12].indexed) {
+          at(
+            width * u,
+            h + 0.2,
+            depth * (0.02 + j * 0.08),
+            () => bush(scale: 0.6),
+          );
+        }
+        waterTank(width * 0.3, h + 0.12, -depth * 0.28);
+    }
+  }
+}

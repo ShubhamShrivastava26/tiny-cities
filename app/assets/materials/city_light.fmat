@@ -1,9 +1,17 @@
-// The whole city: matte colours under one sun and a soft studio room.
+// The whole city: walls, glass, lamps and water under one sun and a soft
+// studio room.
 //
-// Sun and room light are worked out once per corner, since most faces are
-// flat. Each pixel only adds the sun's shadow and the baked occlusion.
+// Sun, room and reflections are worked out once per corner, since most faces
+// are flat. Each pixel only adds the sun's shadow and the baked occlusion.
 // `shadowCatcher` is the renderer's one shading model that offers the shadow
 // map without running its own lighting; here it draws a solid surface.
+//
+// What each corner carries besides its place, facing and colour:
+//   color.a     how it takes light: 0 matte, 1 glass, 2 lit window, 3 bulb,
+//               4 water, 5 the inside of a hull
+//   tangent     the foot of its building or tree, and when that starts to grow
+//   uv.x        how much the wind moves it; for vehicles, 1 if it may leave
+//               the slab uncut
 material {
   name: "CityLight",
   shading_model: shadowCatcher,
@@ -12,6 +20,10 @@ material {
   parameters: [
     // Cosine and sine of the city's turn. The light stands still in the room.
     { type: vec4, name: turn, default: [1.0, 0.0, 0.0, 0.0] },
+    // Seconds since the city began to grow, and seconds for wind and water.
+    { type: vec4, name: clock, default: [99.0, 0.0, 0.0, 0.0] },
+    // The foot of the building that was tapped, and when.
+    { type: vec4, name: bounce, default: [99.0, 99.0, -9.0, 0.0] },
     { type: vec4, name: sun_direction },
     { type: vec4, name: sun_color },
     // The nine room-light colours of AmbientLight.
@@ -24,6 +36,19 @@ material {
     { type: vec4, name: room_6 },
     { type: vec4, name: room_7 },
     { type: vec4, name: room_8 },
+    // The room itself, for reflections: ceiling, middle and floor, then two
+    // bright panels as place and half width, colour and half height.
+    { type: vec4, name: room_top },
+    { type: vec4, name: room_middle },
+    { type: vec4, name: room_low },
+    { type: vec4, name: panel_a },
+    { type: vec4, name: panel_a_light },
+    { type: vec4, name: panel_b },
+    { type: vec4, name: panel_b_light },
+    { type: vec4, name: glass_color, hint: source_color, default: [0.55, 0.71, 0.78, 1.0] },
+    { type: vec4, name: water_color, hint: source_color, default: [0.44, 0.66, 0.7, 1.0] },
+    // The light lamps and lit windows give off.
+    { type: vec4, name: glow, default: [0.0, 0.0, 0.0, 0.0] },
     { type: vec4, name: occlusion_color, hint: source_color, default: [0.54, 0.38, 0.28, 1.0] },
     { type: vec4, name: cap_color, hint: source_color, default: [0.93, 0.85, 0.73, 1.0] },
     { type: float, name: half_width, default: 12.98 },
@@ -32,22 +57,80 @@ material {
   ],
   varyings: [
     { type: vec3, name: sun_light },
-    // The room's light, with 1 in w where the slab's edge cuts a vehicle.
+    // The room's light. In w, 1 where the slab's edge cuts a vehicle and 2 on
+    // water.
     { type: vec4, name: room_light },
+    // The room's reflection, with the strength of the glow in w.
+    { type: vec4, name: sheen },
   ],
 }
 
 vertex {
+  // Grows a building out of its foot, bounces a tapped one and sways trees.
+  vec3 Grown(vec3 point, vec4 foot, float sway) {
+    vec4 clock = material_params.clock;
+    float b = clamp((clock.x - foot.w) / 1.15, 0.0, 1.0);
+    float rest = 1.0 - b;
+    float size = max(1.0 - rest * rest * rest * rest * rest, 0.0001);
+    float tall = size;
+    vec4 bounce = material_params.bounce;
+    if (distance(foot.xz, bounce.xy) < 0.02) {
+      float since = clock.y - bounce.z;
+      if (since > 0.0 && since < 2.4) {
+        tall *= 1.0 + 0.085 * exp(-3.6 * since) * sin(11.0 * since);
+      }
+    }
+    vec3 r = point - foot.xyz;
+    r.y *= tall;
+    r.xz *= mix(0.8, 1.0, size) * (size < 0.012 ? 0.0 : 1.0) *
+            (1.0 + (size - tall) * 0.3);
+    r.x += sin(clock.y * 0.9 + foot.x * 0.5 + foot.z * 0.3) * sway * r.y * 0.012;
+    return foot.xyz + r;
+  }
+
+  // 1 where a line along [ray] from the centre passes through a panel, fading
+  // over its edge as a slightly rough surface would show it.
+  float ThroughPanel(vec3 ray, vec4 panel, float half_height) {
+    vec3 p = panel.xyz;
+    float facing = dot(ray, p);
+    if (facing <= 0.0) return 0.0;
+    vec3 hit = ray * (dot(p, p) / facing);
+    float level = length(p.xz);
+    float across = (hit.z * p.x - hit.x * p.z) / level;
+    float up = (hit.y - p.y) * length(p) / level;
+    vec2 inside = vec2(panel.w, half_height) - abs(vec2(across, up));
+    vec2 edge = smoothstep(vec2(-1.2), vec2(1.2), inside);
+    return edge.x * edge.y;
+  }
+
+  vec3 Reflected(vec3 ray) {
+    vec3 far = ray.y > 0.0 ? material_params.room_top.rgb
+                           : material_params.room_low.rgb;
+    float share = pow(abs(ray.y) + 1e-5, ray.y > 0.0 ? 0.55 : 0.4);
+    vec3 light = mix(material_params.room_middle.rgb, far, share);
+    light = mix(light, material_params.panel_a_light.rgb,
+                ThroughPanel(ray, material_params.panel_a,
+                             material_params.panel_a_light.w));
+    return mix(light, material_params.panel_b_light.rgb,
+               ThroughPanel(ray, material_params.panel_b,
+                            material_params.panel_b_light.w));
+  }
+
   void Vertex(inout VertexInputs vertex) {
-    float past_edge = 0.0;
+    float mark = 0.0;
     if (feature_cut) {
       // Flattens whatever is past the edge of the slab onto its side, so a
       // vehicle ends in a clean, closed face.
-      vec2 kept = clamp(vertex.world_position.xz,
-                        vec2(-material_params.half_width),
-                        vec2(material_params.half_width));
-      past_edge = any(notEqual(kept, vertex.world_position.xz)) ? 1.0 : 0.0;
-      vertex.world_position.xz = kept;
+      if (vertex.uv.x < 0.5) {
+        vec2 kept = clamp(vertex.world_position.xz,
+                          vec2(-material_params.half_width),
+                          vec2(material_params.half_width));
+        mark = any(notEqual(kept, vertex.world_position.xz)) ? 1.0 : 0.0;
+        vertex.world_position.xz = kept;
+      }
+    } else {
+      vertex.world_position =
+          Grown(vertex.position, vertex.tangent, vertex.uv.x);
     }
     vec3 world = vertex.world_normal * inversesqrt(
         max(dot(vertex.world_normal, vertex.world_normal), 1e-8));
@@ -63,56 +146,119 @@ vertex {
                 material_params.room_6.rgb * (n.z * n.x) +
                 material_params.room_7.rgb * (3.0 * n.y * n.y - 1.0) +
                 material_params.room_8.rgb * (n.x * n.x - n.z * n.z);
+    room = max(room, vec3(0.0));
     float facing = max(dot(n, material_params.sun_direction.xyz), 0.0);
-    // The small constants stand in for the faint sheen of a rough surface.
     vec3 color = vertex.color.rgb;
-    sun_light = material_params.sun_color.rgb * facing * (color + 0.028);
-    room_light = vec4(max(room, vec3(0.0)) * (color * 0.97 + 0.025), past_edge);
+    float finish = vertex.color.a;
+    sheen = vec4(0.0);
+    if (finish > 4.5) mark = 1.0;
+    if (finish > 0.5 && finish != 3.0 && finish < 4.5) {
+      // Glass, lit windows and water mirror the room.
+      vec3 v = normalize(vertex.camera_position - vertex.world_position);
+      v = vec3(turn.x * v.x + turn.y * v.z, v.y, turn.x * v.z - turn.y * v.x);
+      float level = max(dot(n, v), 0.0);
+      float rough = finish < 1.5 ? 0.12 : (finish < 2.5 ? 0.18 : 0.07);
+      vec3 mirror = vec3(0.04);
+      float reflecting = 1.25;
+      float glowing = 0.0;
+      if (finish < 1.5) {
+        // Slightly metallic.
+        color = material_params.glass_color.rgb;
+        mirror = mix(mirror, color, 0.25);
+        color *= 0.75;
+      } else if (finish < 2.5) {
+        color = material_params.glass_color.rgb;
+        glowing = 0.8;
+      } else {
+        // The bed shows through a little. The concept mixes a tenth of it into
+        // the finished picture, which is this much light.
+        color = mix(color, material_params.water_color.rgb, 0.94);
+        mirror = mix(mirror, color, 0.05);
+        // The last few hundredths are measured against the concept.
+        color *= 0.95 * 0.93;
+        reflecting = 0.94 * 0.93;
+        mark = 2.0;
+      }
+      vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) +
+               vec4(1.0, 0.0425, 1.04, -0.04);
+      float a = min(r.x * r.x, exp2(-9.28 * level)) * r.x + r.y;
+      vec3 share = mirror * (r.z - 1.04 * a) + vec3(r.w + 1.04 * a);
+      sheen = vec4(Reflected(reflect(-v, n)) * share * reflecting, glowing);
+      room_light = vec4(room * color * (1.0 - share) *
+                            (finish < 2.5 ? 1.21 : 1.0), mark);
+      sun_light = material_params.sun_color.rgb * facing * color;
+    } else {
+      // The small constants stand in for the faint sheen of a rough surface.
+      sheen.w = finish == 3.0 ? 1.2 : 0.0;
+      room_light = vec4(room * (color * 0.97 + 0.025), mark);
+      sun_light = material_params.sun_color.rgb * facing * (color + 0.028);
+    }
   }
 }
 
 fragment {
 #ifndef FLUTTER_SCENE_SKIP_SHADOWS
-  // Compares nine neighbouring texels, weighted by a smooth curve, which
-  // gives soft edges without steps. Most pixels are settled by the first five.
-  float SunShadow(highp vec3 point, vec3 normal) {
+  // The share of the sun that gets past the shadow map at [uv], over five by
+  // five texels weighted by a smooth curve. Nine of them, two apart, settle
+  // every pixel that is not on a shadow's edge.
+  float Sunlit(highp vec2 uv, highp float depth) {
+    if (uv.x < 0.01 || uv.x > 0.99 || uv.y < 0.01 || uv.y > 0.99) return 1.0;
     highp float texel = frag_info.shadow_texel_size;
-    highp vec4 p = vec4(point + normal * frag_info.shadow_normal_bias, 1.0);
-    highp vec3 at = (frag_info.light_space_matrix[0] * p).xyz;
-    highp vec2 uv = vec2(at.x, -at.y) * 0.5 + 0.5;
-    highp float depth =
-        at.z - frag_info.shadow_bias / (7.0 * frag_info.cascade_box_sizes.x);
     highp vec2 grid = uv / texel;
     highp vec2 cell = floor(grid);
     vec2 f = vec2(grid - cell) - 0.5;
     highp vec2 c = (cell + 0.5) * texel;
-    highp vec4 e = vec4(-texel, 0.0, texel, 0.0);
-    float lit = 1.0;
-    if (uv.x > 0.01 && uv.x < 0.99 && uv.y > 0.01 && uv.y < 0.99) {
-      highp vec4 corners = vec4(textureLod(shadow_map, c + e.xx, 0.0).r,
-                                textureLod(shadow_map, c + e.zx, 0.0).r,
-                                textureLod(shadow_map, c + e.xz, 0.0).r,
-                                textureLod(shadow_map, c + e.zz, 0.0).r);
-      vec4 a = step(vec4(depth), corners);
-      float middle = step(depth, textureLod(shadow_map, c, 0.0).r);
-      float sum = a.x + a.y + a.z + a.w + middle;
-      if (sum < 0.5) {
-        lit = 0.0;
-      } else if (sum < 4.5) {
-        highp vec4 sides = vec4(textureLod(shadow_map, c + e.yx, 0.0).r,
-                                textureLod(shadow_map, c + e.xy, 0.0).r,
-                                textureLod(shadow_map, c + e.zy, 0.0).r,
-                                textureLod(shadow_map, c + e.yz, 0.0).r);
-        vec4 b = step(vec4(depth), sides);
-        vec2 low = 0.5 * (0.5 - f) * (0.5 - f);
-        vec2 mid = 0.75 - f * f;
-        vec2 high = 0.5 * (0.5 + f) * (0.5 + f);
-        lit = low.y * (low.x * a.x + mid.x * b.x + high.x * a.y) +
-              mid.y * (low.x * b.y + mid.x * middle + high.x * b.z) +
-              high.y * (low.x * a.z + mid.x * b.w + high.x * a.w);
+    mat3 even;
+    float count = 0.0;
+    for (int y = 0; y < 3; y++) {
+      for (int x = 0; x < 3; x++) {
+        highp vec2 at = c + vec2(float(x) - 1.0, float(y) - 1.0) * 2.0 * texel;
+        float lit = step(depth, textureLod(shadow_map, at, 0.0).r);
+        even[y][x] = lit;
+        count += lit;
       }
     }
-    return lit;
+    if (count < 0.5) return 0.0;
+    if (count > 8.5) return 1.0;
+    vec3 ex = 1.0 - 0.16 * (vec3(-2.0, 0.0, 2.0) - f.x) *
+                        (vec3(-2.0, 0.0, 2.0) - f.x);
+    vec3 ey = 1.0 - 0.16 * (vec3(-2.0, 0.0, 2.0) - f.y) *
+                        (vec3(-2.0, 0.0, 2.0) - f.y);
+    vec2 ox = 1.0 - 0.16 * (vec2(-1.0, 1.0) - f.x) * (vec2(-1.0, 1.0) - f.x);
+    vec2 oy = 1.0 - 0.16 * (vec2(-1.0, 1.0) - f.y) * (vec2(-1.0, 1.0) - f.y);
+    ex *= ex;
+    ey *= ey;
+    ox *= ox;
+    oy *= oy;
+    float sum = dot(even * ey, ex);
+    for (int y = 0; y < 3; y++) {
+      for (int x = 0; x < 2; x++) {
+        float wide = float(y) * 2.0 - 2.0;
+        float near = float(x) * 2.0 - 1.0;
+        sum += ey[y] * ox[x] *
+               step(depth, textureLod(shadow_map,
+                                      c + vec2(near, wide) * texel, 0.0).r);
+        sum += oy[x] * ex[y] *
+               step(depth, textureLod(shadow_map,
+                                      c + vec2(wide, near) * texel, 0.0).r);
+      }
+    }
+    for (int y = 0; y < 2; y++) {
+      for (int x = 0; x < 2; x++) {
+        highp vec2 at = c + vec2(float(x), float(y)) * 2.0 * texel - texel;
+        sum += oy[y] * ox[x] * step(depth, textureLod(shadow_map, at, 0.0).r);
+      }
+    }
+    return sum / ((ex.x + ex.y + ex.z + ox.x + ox.y) *
+                  (ey.x + ey.y + ey.z + oy.x + oy.y));
+  }
+
+  float SunShadow(highp vec3 point, vec3 normal) {
+    highp vec4 p = vec4(point + normal * frag_info.shadow_normal_bias, 1.0);
+    highp vec3 at = (frag_info.light_space_matrix[0] * p).xyz;
+    return Sunlit(vec2(at.x, -at.y) * 0.5 + 0.5,
+                  at.z - frag_info.shadow_bias /
+                             (7.0 * frag_info.cascade_box_sizes.x));
   }
 #endif
 
@@ -131,6 +277,20 @@ fragment {
     return 1.0 - open.x * open.y * open.z;
   }
 
+  // How much brighter small waves make the sunlight on water.
+  float Ripples(highp vec3 point) {
+    highp vec2 q = point.xz;
+    highp float t = material_params.clock.y;
+    vec2 d = vec2(cos(q.x * 1.7 + q.y * 0.6 + t * 0.7) +
+                      0.6 * cos(q.x * 3.1 - q.y * 2.3 - t * 0.9) +
+                      0.4 * cos(q.y * 5.3 + t * 1.1),
+                  cos(q.y * 1.5 - q.x * 0.8 - t * 0.6) +
+                      0.6 * cos(q.y * 3.4 + q.x * 1.9 + t * 0.8) +
+                      0.4 * cos(q.x * 4.9 - t));
+    vec3 sun = material_params.sun_direction.xyz;
+    return 1.0 + dot(d, sun.xz) * 0.022 / sun.y;
+  }
+
   // Leaves everything but the brightest highlights as they are.
   vec3 ToneMap(vec3 color) {
     float peak = max(color.r, max(color.g, color.b));
@@ -145,18 +305,20 @@ fragment {
   void Surface(inout MaterialInputs material) {
     highp vec3 point = GetWorldPosition();
     vec3 normal = GetWorldNormal();
-    vec3 tint = mix(vec3(1.0), material_params.occlusion_color.rgb,
-                    Enclosed(point, normal));
-    vec3 color = room_light.rgb * tint;
+    float enclosed = Enclosed(point, normal);
+    vec3 tint = mix(vec3(1.0), material_params.occlusion_color.rgb, enclosed);
+    vec3 color = room_light.rgb * tint + sheen.rgb * (1.0 - enclosed * 0.8) +
+                 material_params.glow.rgb * sheen.w;
     if (sun_light.r > 0.0) {
       float lit = 1.0;
 #ifndef FLUTTER_SCENE_SKIP_SHADOWS
       lit = SunShadow(point, normal);
 #endif
+      if (room_light.w > 1.5 && normal.y > 0.5) lit *= Ripples(point);
       color += sun_light * (0.5 + 0.5 * tint) * lit;
     }
     color = ToneMap(color * material_params.exposure);
-    if (feature_cut && room_light.w > 0.999) {
+    if (feature_cut && room_light.w > 0.999 && room_light.w < 1.5) {
       color = material_params.cap_color.rgb;
     }
 #ifndef FLUTTER_SCENE_SKIP_SHADOWS

@@ -37,12 +37,16 @@ class OcclusionMap {
     return OcclusionMap(size, texels);
   }
 
-  /// The highest surface above each texel, from 0 to [maxHeight]. Columns run
-  /// along x and rows along z.
+  /// The highest surface above each texel, up to [maxHeight], and 0 where
+  /// there is none. A river bed is below 0. Columns run along x and rows along
+  /// z.
   static Float32List rasterizeHeights(Iterable<MeshData> meshes, int size) {
-    final heights = Float32List(size * size);
+    const nothing = -1e9;
+    final heights = Float32List(size * size)
+      ..fillRange(0, size * size, nothing);
     final scale = size / span;
     for (final mesh in meshes) {
+      assert(mesh.indices == null, 'Bake before sharing corners.');
       final p = mesh.positions;
       for (var t = 0; t < p.length; t += 9) {
         final x0 = (p[t] + span / 2) * scale - 0.5;
@@ -75,6 +79,9 @@ class OcclusionMap {
           }
         }
       }
+    }
+    for (var i = 0; i < heights.length; i++) {
+      if (heights[i] == nothing) heights[i] = 0;
     }
     return heights;
   }
@@ -118,7 +125,7 @@ class OcclusionMap {
   ].reduce((a, b) => a + b);
 }
 
-/// Packs values from 0 up to 65,504 as 16-bit floats, which every phone can
+/// Packs values up to 65,504 either side of 0 as 16-bit floats, which every phone can
 /// filter smoothly. 32-bit float textures often cannot be.
 Uint16List toHalfFloats(List<double> values) {
   final bits = ByteData(4);
@@ -126,10 +133,11 @@ Uint16List toHalfFloats(List<double> values) {
   for (var i = 0; i < values.length; i++) {
     bits.setFloat32(0, values[i]);
     final single = bits.getUint32(0);
-    final exponent = (single >> 23) - 112;
+    final sign = (single >> 16) & 0x8000;
+    final exponent = ((single >> 23) & 0xff) - 112;
     result[i] = exponent <= 0
-        ? 0
-        : (exponent << 10) + (((single & 0x7fffff) + 0x1000) >> 13);
+        ? sign
+        : sign + (exponent << 10) + (((single & 0x7fffff) + 0x1000) >> 13);
   }
   return result;
 }

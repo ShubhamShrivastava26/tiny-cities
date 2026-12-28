@@ -1,5 +1,19 @@
 import 'dart:math' as math;
 
+/// Starts and stops gently, for [t] from 0 to 1.
+double ease(double t) => t * t * t * (t * (6 * t - 15) + 10);
+
+/// Goes from 0 to 1 and back every [period] seconds, waiting a share [hold] of
+/// it at each end.
+double shuttle(double time, double period, [double hold = 0.08]) {
+  final u = time / period % 1;
+  final travel = 0.5 - hold;
+  if (u < travel) return ease(u / travel);
+  if (u < 0.5) return 1;
+  if (u < 1 - hold) return 1 - ease((u - 0.5) / travel);
+  return 0;
+}
+
 /// A critically damped spring, exact for any frame time.
 class Spring {
   Spring(this.value, {this.velocity = 0});
@@ -64,6 +78,14 @@ class TurnMotion {
     _yaw
       ..value += speed * dt
       ..velocity = speed;
+    _target = yaw;
+  }
+
+  /// Looks straight from a corner, [quarters] turns away from the first view.
+  void lookFrom(int quarters) {
+    _yaw
+      ..value = home + quarters * quarter
+      ..velocity = 0;
     _target = yaw;
   }
 

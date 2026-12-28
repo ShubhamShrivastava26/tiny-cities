@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiny_cities/core/camera_rig.dart';
 import 'package:tiny_cities/core/sun_box.dart';
-import 'package:tiny_cities/core/test_layout.dart';
+import 'package:tiny_cities/core/slab.dart';
 
 void main() {
   List<double> project(List<double> m, double x, double y, double z) => [

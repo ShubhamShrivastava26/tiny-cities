@@ -1,5 +1,6 @@
-// The sun's shadow on the ground around the slab. Clear everywhere else, so
-// the backdrop and title behind the scene show through.
+// The slab's shadows on the ground: the sun's, and the soft dark patch where it
+// stands. Clear everywhere else, so the backdrop and title behind the scene
+// show through.
 material {
   name: "GroundShadow",
   shading_model: shadowCatcher,
@@ -7,47 +8,72 @@ material {
   parameters: [
     { type: vec4, name: shadow_color, hint: source_color, default: [0.6, 0.44, 0.27, 1.0] },
     { type: float, name: strength, default: 0.34 },
+    { type: float, name: contact_strength, default: 0.3 },
+    { type: sampler2d, name: contact_map, hint: default_black },
   ],
 }
 
 fragment {
 #ifndef FLUTTER_SCENE_SKIP_SHADOWS
-  // The same nine-texel comparison the city uses, on level ground.
-  float SunShadow(highp vec3 point) {
+  // The same as in city_light.fmat: a material cannot include another file.
+  // The share of the sun that gets past the shadow map at [uv], over five by
+  // five texels weighted by a smooth curve. Nine of them, two apart, settle
+  // every pixel that is not on a shadow's edge.
+  float Sunlit(highp vec2 uv, highp float depth) {
+    if (uv.x < 0.01 || uv.x > 0.99 || uv.y < 0.01 || uv.y > 0.99) return 1.0;
     highp float texel = frag_info.shadow_texel_size;
-    highp vec3 at = (frag_info.light_space_matrix[0] * vec4(point, 1.0)).xyz;
-    highp vec2 uv = vec2(at.x, -at.y) * 0.5 + 0.5;
     highp vec2 grid = uv / texel;
     highp vec2 cell = floor(grid);
     vec2 f = vec2(grid - cell) - 0.5;
     highp vec2 c = (cell + 0.5) * texel;
-    highp vec4 e = vec4(-texel, 0.0, texel, 0.0);
-    float lit = 1.0;
-    if (uv.x > 0.01 && uv.x < 0.99 && uv.y > 0.01 && uv.y < 0.99) {
-      highp vec4 corners = vec4(textureLod(shadow_map, c + e.xx, 0.0).r,
-                                textureLod(shadow_map, c + e.zx, 0.0).r,
-                                textureLod(shadow_map, c + e.xz, 0.0).r,
-                                textureLod(shadow_map, c + e.zz, 0.0).r);
-      vec4 a = step(vec4(at.z), corners);
-      float middle = step(at.z, textureLod(shadow_map, c, 0.0).r);
-      float sum = a.x + a.y + a.z + a.w + middle;
-      if (sum < 0.5) {
-        lit = 0.0;
-      } else if (sum < 4.5) {
-        highp vec4 sides = vec4(textureLod(shadow_map, c + e.yx, 0.0).r,
-                                textureLod(shadow_map, c + e.xy, 0.0).r,
-                                textureLod(shadow_map, c + e.zy, 0.0).r,
-                                textureLod(shadow_map, c + e.yz, 0.0).r);
-        vec4 b = step(vec4(at.z), sides);
-        vec2 low = 0.5 * (0.5 - f) * (0.5 - f);
-        vec2 mid = 0.75 - f * f;
-        vec2 high = 0.5 * (0.5 + f) * (0.5 + f);
-        lit = low.y * (low.x * a.x + mid.x * b.x + high.x * a.y) +
-              mid.y * (low.x * b.y + mid.x * middle + high.x * b.z) +
-              high.y * (low.x * a.z + mid.x * b.w + high.x * a.w);
+    mat3 even;
+    float count = 0.0;
+    for (int y = 0; y < 3; y++) {
+      for (int x = 0; x < 3; x++) {
+        highp vec2 at = c + vec2(float(x) - 1.0, float(y) - 1.0) * 2.0 * texel;
+        float lit = step(depth, textureLod(shadow_map, at, 0.0).r);
+        even[y][x] = lit;
+        count += lit;
       }
     }
-    return lit;
+    if (count < 0.5) return 0.0;
+    if (count > 8.5) return 1.0;
+    vec3 ex = 1.0 - 0.16 * (vec3(-2.0, 0.0, 2.0) - f.x) *
+                        (vec3(-2.0, 0.0, 2.0) - f.x);
+    vec3 ey = 1.0 - 0.16 * (vec3(-2.0, 0.0, 2.0) - f.y) *
+                        (vec3(-2.0, 0.0, 2.0) - f.y);
+    vec2 ox = 1.0 - 0.16 * (vec2(-1.0, 1.0) - f.x) * (vec2(-1.0, 1.0) - f.x);
+    vec2 oy = 1.0 - 0.16 * (vec2(-1.0, 1.0) - f.y) * (vec2(-1.0, 1.0) - f.y);
+    ex *= ex;
+    ey *= ey;
+    ox *= ox;
+    oy *= oy;
+    float sum = dot(even * ey, ex);
+    for (int y = 0; y < 3; y++) {
+      for (int x = 0; x < 2; x++) {
+        float wide = float(y) * 2.0 - 2.0;
+        float near = float(x) * 2.0 - 1.0;
+        sum += ey[y] * ox[x] *
+               step(depth, textureLod(shadow_map,
+                                      c + vec2(near, wide) * texel, 0.0).r);
+        sum += oy[x] * ex[y] *
+               step(depth, textureLod(shadow_map,
+                                      c + vec2(wide, near) * texel, 0.0).r);
+      }
+    }
+    for (int y = 0; y < 2; y++) {
+      for (int x = 0; x < 2; x++) {
+        highp vec2 at = c + vec2(float(x), float(y)) * 2.0 * texel - texel;
+        sum += oy[y] * ox[x] * step(depth, textureLod(shadow_map, at, 0.0).r);
+      }
+    }
+    return sum / ((ex.x + ex.y + ex.z + ox.x + ox.y) *
+                  (ey.x + ey.y + ey.z + oy.x + oy.y));
+  }
+
+  float SunShadow(highp vec3 point) {
+    highp vec3 at = (frag_info.light_space_matrix[0] * vec4(point, 1.0)).xyz;
+    return Sunlit(vec2(at.x, -at.y) * 0.5 + 0.5, at.z);
   }
 #endif
 
@@ -63,6 +89,22 @@ fragment {
     }
 #endif
     if (frag_info.fade > 1e6) color += texture(ssao_texture, vec2(0.5)).rgb;
-    material.base_color = vec4(color, material_params.strength * (1.0 - lit));
+    // 44 is the width of the contact shadow in world units.
+    highp vec2 uv = GetWorldPosition().xz / 44.0 + 0.5;
+    float contact = texture(contact_map, uv).r *
+                    step(abs(uv.x - 0.5), 0.5) * step(abs(uv.y - 0.5), 0.5);
+    float clear = (1.0 - material_params.strength * (1.0 - lit)) *
+                  (1.0 - material_params.contact_strength * contact);
+    // The renderer turns anything fainter than this into added light, which
+    // would draw a bright ring round the halo. Fine grain carries the fade on
+    // from there.
+    const float faintest = 0.0157;
+    float shade = 1.0 - clear;
+    if (shade < faintest) {
+      highp float grain = fract(52.9829189 *
+          fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      shade = shade > grain * faintest ? faintest : 0.0;
+    }
+    material.base_color = vec4(color, shade);
   }
 }

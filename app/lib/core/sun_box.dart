@@ -12,12 +12,6 @@ abstract final class SunBox {
   /// Height of the box's centre, between the slab's underside and the roofs.
   static const centreHeight = 2.4;
 
-  /// The renderer enlarges the box by this much when it keeps the still
-  /// city's shadow. Using it all the time stops shadows changing as a turn
-  /// begins or ends.
-  static const slack = 1.15;
-  static const reach = radius * slack;
-
   // The renderer's own depth range, which its depth bias relies on.
   static const _towardsSun = 12.0, _pastCity = 2.0;
 
@@ -34,13 +28,13 @@ abstract final class SunBox {
       return t + (texel.roundToDouble() - texel) / resolution * 2;
     }
 
-    const depth = 1 / (reach * (_towardsSun + _pastCity));
-    final ty = snap(-uy * centreHeight / reach);
-    final tz = (-fy * centreHeight + reach * _towardsSun) * depth;
+    const depth = 1 / (radius * (_towardsSun + _pastCity));
+    final ty = snap(-uy * centreHeight / radius);
+    final tz = (-fy * centreHeight + radius * _towardsSun) * depth;
     return [
-      rx / reach, ux / reach, fx * depth, 0, //
-      0, uy / reach, fy * depth, 0, //
-      rz / reach, uz / reach, fz * depth, 0, //
+      rx / radius, ux / radius, fx * depth, 0, //
+      0, uy / radius, fy * depth, 0, //
+      rz / radius, uz / radius, fz * depth, 0, //
       snap(0), ty, tz, 1, //
     ];
   }
