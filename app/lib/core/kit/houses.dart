@@ -247,4 +247,101 @@ extension Houses on MeshBuilder {
         waterTank(width * 0.3, h + 0.12, -depth * 0.28);
     }
   }
+
+  /// An office tower of glass between thin fins, with a garden on top.
+  void glassTower(double width, double depth, double height) {
+    const spacing = 0.3, fin = Palette.paper;
+    double length(Side side) => side.isOdd ? depth : width;
+    box(0, 0, 0, width + 0.3, 0.9, depth + 0.3, Palette.stone, bevel: 0.04);
+    for (var side = 0; side < 4; side++) {
+      final (x, z) = onSide(width + 0.3, depth + 0.3, side, 0);
+      panel(
+        Palette.glass,
+        x,
+        0.12,
+        z,
+        length(side) * 0.92,
+        0.62,
+        side,
+        lift: 0.015,
+        finish: Finish.window,
+      );
+    }
+    box(
+      0,
+      0.9,
+      0,
+      width,
+      height - 0.9,
+      depth,
+      Palette.glass,
+      bevel: 0.02,
+      finish: Finish.glass,
+    );
+    for (var side = 0; side < 4; side++) {
+      final n = (length(side) / spacing).round();
+      for (var i = 0; i <= n; i++) {
+        final along = (i / n - 0.5) * length(side);
+        final (x, z) = onSide(width, depth, side, along, 0.02);
+        box(
+          x,
+          0.9,
+          z,
+          side.isOdd ? 0.06 : 0.045,
+          height - 0.9,
+          side.isOdd ? 0.045 : 0.06,
+          fin,
+          bevel: 0,
+        );
+      }
+    }
+    for (var y = 0.9; y < height - 0.8; y += 0.6) {
+      for (var side = 0; side < 4; side++) {
+        final n = (length(side) / spacing).round();
+        for (var i = 0; i < n; i++) {
+          if (random.next() >= 0.2) continue;
+          final along = ((i + 0.5) / n - 0.5) * length(side);
+          final (x, z) = onSide(width, depth, side, along);
+          panel(
+            Palette.glass,
+            x,
+            y + 0.05,
+            z,
+            length(side) / n - 0.05,
+            0.54,
+            side,
+            lift: 0.006,
+            finish: Finish.window,
+          );
+        }
+      }
+    }
+    for (var y = 1.5; y < height - 0.2; y += 0.6) {
+      box(0, y, 0, width + 0.05, 0.05, depth + 0.05, fin, bevel: 0);
+    }
+    box(
+      0,
+      height - 0.04,
+      0,
+      width + 0.14,
+      0.18,
+      depth + 0.14,
+      fin,
+      bevel: 0.03,
+    );
+    final roof = height + 0.14;
+    box(0, roof, 0, width - 0.2, 0.02, depth - 0.2, Palette.lawn, bevel: 0);
+    box(
+      -width * 0.12,
+      roof,
+      -depth * 0.1,
+      width * 0.42,
+      0.42,
+      depth * 0.42,
+      Palette.paper,
+      bevel: 0.03,
+    );
+    at(width * 0.28, roof, depth * 0.28, () => bush(scale: 0.8));
+    at(-width * 0.28, roof, depth * 0.3, () => bush(scale: 0.7));
+  }
 }

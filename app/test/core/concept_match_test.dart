@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tiny_cities/core/cities/kolkata.dart';
 import 'package:tiny_cities/core/curve.dart';
 import 'package:tiny_cities/core/kit/details.dart';
 import 'package:tiny_cities/core/kit/houses.dart';
+import 'package:tiny_cities/core/kit/streets.dart';
 import 'package:tiny_cities/core/kit/trees.dart';
 import 'package:tiny_cities/core/kit/vehicles.dart';
+import 'package:tiny_cities/core/landmarks/kolkata.dart';
 import 'package:tiny_cities/core/mesh_builder.dart';
 import 'package:tiny_cities/core/outline.dart';
 import 'package:tiny_cities/core/palette.dart';
@@ -93,6 +96,18 @@ final _models = <String, void Function(MeshBuilder)>{
   'engine': (k) => k.engine(),
   'coach': (k) => k.coach(),
   'cabin': (k) => k.cabin(Palette.teal),
+  'prism': (k) => k
+    ..prism(-0.2, 2.4, -2.9, 2.6, 0.8, 2.4, Palette.teal, hip: 0.5)
+    ..prism(1, 0, 1, 2, 1, 3, Palette.coral),
+  'bridge': (k) => k.howrahBridge(8.8),
+  'memorial': (k) => k.victoriaMemorial(),
+  'temple': (k) => k.dakshineswar(),
+  'station': (k) => k.howrahStation(),
+  'tower': (k) => k.glassTower(2.7, 2.7, 11.4),
+  'bench': (k) => k.bench(),
+  'stall': (k) =>
+      k.stall(Palette.teal, const [Palette.ochre, Palette.brick, Palette.sage]),
+  'stairs': (k) => k.stairs(5, 3.2, 0.2),
 };
 
 List<double> _measure(MeshData mesh, Finish finish) {
@@ -111,26 +126,50 @@ List<double> _measure(MeshData mesh, Finish finish) {
   return sums;
 }
 
+void _compare(MeshData mesh, Finish finish, List<num> expected) {
+  final actual = _measure(mesh, finish);
+  for (var i = 0; i < expected.length; i++) {
+    expect(
+      actual[i],
+      closeTo(expected[i], math.max(0.02, expected[i].abs() * 2e-4)),
+      reason: '${finish.name}, measure $i',
+    );
+  }
+}
+
 void main() {
   for (final MapEntry(key: name, value: finishes) in conceptShapes.entries) {
-    if (name == 'solids') continue;
+    if (name == 'solids' || name == 'city') continue;
     test('$name matches the concept', () {
       final mesh = (MeshBuilder()..apply(_models[name]!)).build();
       for (final finish in Finish.values) {
         // The concept draws these as the other side of the same triangles.
         if (finish == Finish.inside) continue;
-        final expected = finishes[finish.name] ?? [0];
-        final actual = _measure(mesh, finish);
-        for (var i = 0; i < expected.length; i++) {
-          expect(
-            actual[i],
-            closeTo(expected[i], math.max(0.02, expected[i].abs() * 2e-4)),
-            reason: '${finish.name}, measure $i',
-          );
-        }
+        _compare(mesh, finish, finishes[finish.name] ?? [0]);
       }
     });
   }
+
+  test('all of Kolkata stands where it does in the concept', () {
+    final k = MeshBuilder(random: SeededRandom.forCity('kolkata'));
+    Kolkata.buildings(k);
+    final mesh = k.build();
+    for (final MapEntry(key: name, value: expected)
+        in conceptShapes['city']!.entries) {
+      _compare(mesh, Finish.values.byName(name), expected);
+    }
+    // When each corner starts to grow, and how far it sways, all added up.
+    var births = 0.0;
+    for (var v = 0; v < mesh.vertexCount; v++) {
+      if (mesh.colors[v * 4 + 3] == Finish.matte.code) {
+        births += mesh.anchors[v * 4 + 3];
+      }
+    }
+    expect(births, closeTo(302891.16, 1));
+    expect(mesh.sways.reduce((a, b) => a + b), 215664);
+    // The same windows are lit when the random numbers end up in step.
+    expect(k.random.next(), closeTo(0.781960621374641, 1e-12));
+  });
 
   test('round solids match the concept', () {
     final mesh =

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiny_cities/core/camera_rig.dart';
+import 'package:tiny_cities/core/cities/kolkata.dart';
 import 'package:tiny_cities/core/sun_box.dart';
 import 'package:tiny_cities/core/slab.dart';
 
@@ -26,6 +27,21 @@ void main() {
           }
         }
       }
+    }
+  });
+
+  test('holds the glass tower, the tallest thing near an edge', () {
+    final p = Kolkata.build().still.positions;
+    for (var turn = 0; turn < 16; turn++) {
+      final (dx, dy, dz) = CameraRig.sunAt(turn * math.pi / 8);
+      final m = SunBox.matrix(dx, dy, dz, 2048);
+      var furthest = 0.0;
+      for (var i = 0; i < p.length; i += 3) {
+        final [u, v, depth] = project(m, p[i], p[i + 1], p[i + 2]);
+        furthest = math.max(furthest, math.max(u.abs(), v.abs()));
+        if (depth < 0 || depth > 1) fail('Out of depth at $depth');
+      }
+      expect(furthest, lessThan(0.98));
     }
   });
 

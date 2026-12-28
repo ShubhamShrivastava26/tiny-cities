@@ -5,6 +5,7 @@ import '../outline.dart';
 import '../palette.dart';
 import '../slab.dart';
 import '../time_of_day.dart';
+import 'houses.dart';
 
 /// The slab itself, and everything flat or small that lies along a street.
 extension Streets on MeshBuilder {
@@ -144,5 +145,55 @@ extension Streets on MeshBuilder {
       finish: Finish.bulb,
     );
     cylinder(0, 0, 0, 0.075, 0.12, Palette.slate, top: 0.06);
+  }
+
+  void bench() {
+    for (var i = 0; i < 3; i++) {
+      box(0, 0.22, -0.1 + i * 0.1, 0.95, 0.035, 0.075, Palette.wood, bevel: 0);
+    }
+    for (var i = 0; i < 2; i++) {
+      box(0, 0.36 + i * 0.1, -0.18, 0.95, 0.07, 0.03, Palette.wood, bevel: 0);
+    }
+    for (final s in const [-1, 1]) {
+      box(s * 0.36, 0, 0, 0.05, 0.22, 0.3, Palette.slate, bevel: 0);
+    }
+  }
+
+  void hedge(double width, double depth) =>
+      box(0, 0, 0, width, 0.26, depth, Palette.green, bevel: 0.07);
+
+  /// Steps leading down towards -x.
+  void stairs(int steps, double width, double tread) {
+    for (var i = 0; i < steps; i++) {
+      box(
+        -i * tread,
+        -0.12 - i * 0.12,
+        0,
+        tread + 0.02,
+        0.14,
+        width,
+        Palette.paper,
+        bevel: 0,
+      );
+    }
+  }
+
+  /// A market stall selling [goods] under an awning.
+  void stall(int color, List<int> goods) {
+    box(0, 0, 0, 1.2, 0.5, 0.62, Palette.wood, bevel: 0.03);
+    for (var i = 0; i < 6; i++) {
+      ball(
+        -0.45 + (i % 3) * 0.45 + (i > 2 ? 0.1 : 0),
+        0.54,
+        i > 2 ? 0.12 : -0.12,
+        0.11,
+        goods[i % goods.length],
+        flatten: 0.8,
+      );
+    }
+    for (final s in const [-1, 1]) {
+      cylinder(s * 0.56, 0.45, -0.26, 0.025, 0.95, Palette.paper);
+    }
+    awning(0, 1.42, -0.3, 1.4, color, out: 0.86);
   }
 }

@@ -15,6 +15,7 @@ import '../core/mover.dart';
 import '../core/occlusion_map.dart';
 import '../core/palette.dart';
 import '../core/slab.dart';
+import '../core/spot.dart';
 import '../core/studio_light.dart';
 import '../core/time_of_day.dart';
 import '../core/traffic.dart';
@@ -246,6 +247,13 @@ class CityScene {
       material.parameters
         ..setVec4('turn', turn)
         ..setVec4('clock', clock);
+    }
+  }
+
+  /// Makes the building at [spot] bounce, from [time] on.
+  void bounce(Spot spot, double time) {
+    for (final material in [_material, _cutMaterial]) {
+      material.parameters.setVec4('bounce', Vector4(spot.x, spot.z, time, 0));
     }
   }
 

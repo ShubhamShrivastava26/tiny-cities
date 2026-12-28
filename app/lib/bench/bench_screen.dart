@@ -36,7 +36,7 @@ class BenchScreen extends StatefulWidget {
 class _BenchScreenState extends State<BenchScreen> {
   static const _settleSeconds = 2.0;
 
-  final TurnMotion _motion = TurnMotion();
+  final CityMotion _motion = CityMotion();
   CityScene? _scene;
   Object? _error;
   double _time = 0;
@@ -52,7 +52,7 @@ class _BenchScreenState extends State<BenchScreen> {
   void initState() {
     super.initState();
     SchedulerBinding.instance.addTimingsCallback(_onTimings);
-    CityScene.load(City.speed).then(
+    CityScene.load(City.kolkata).then(
       (scene) {
         if (!mounted) return scene.dispose();
         setState(() => _scene = scene);
@@ -100,7 +100,7 @@ class _BenchScreenState extends State<BenchScreen> {
     setState(() {
       _step = null;
       _recorder = null;
-      _motion.release(stopped: true);
+      _motion.rest();
       _setOptions(const RenderOptions());
     });
   }

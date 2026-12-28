@@ -394,6 +394,34 @@ class MeshBuilder {
     );
   }
 
+  /// Adds a pitched roof standing on [y], its ridge along z. [hip] pulls the
+  /// ends of the ridge in.
+  void prism(
+    double x,
+    double y,
+    double z,
+    double width,
+    double height,
+    double depth,
+    int color, {
+    double hip = 0,
+  }) {
+    final (left, right) = (x - width / 2, x + width / 2);
+    final (back, front) = (z - depth / 2, z + depth / 2);
+    final a = [left, y, back], b = [right, y, back];
+    final c = [right, y, front], d = [left, y, front];
+    final e = [x, y + height, back + hip], f = [x, y + height, front - hip];
+    for (final face in [
+      [a, d, f, e],
+      [b, c, f, e],
+      [a, b, e],
+      [d, c, f],
+      [a, b, c, d],
+    ]) {
+      polygon(face, color, [x, y + height / 3, z]);
+    }
+  }
+
   void _unitBox() => box(0, -0.5, 0, 1, 1, 1, 0, bevel: 0);
 
   Shape _asShape() => Shape(_positions.take(), _normals.take());

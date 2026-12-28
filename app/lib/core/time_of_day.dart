@@ -55,6 +55,8 @@ class LightSetting {
     required this.cut,
     required this.exposure,
     required this.backdrop,
+    required this.title,
+    required this.ink,
   });
 
   factory LightSetting.of(CityColors c, DayTime time) => switch (time) {
@@ -75,6 +77,8 @@ class LightSetting {
       cut: c.slabTop,
       exposure: 1,
       backdrop: c.backdrop,
+      title: c.title,
+      ink: 0x3b3128,
     ),
     DayTime.dusk => LightSetting._(
       sun: 0xffb079,
@@ -101,6 +105,8 @@ class LightSetting {
       cut: c.slabTop,
       exposure: 0.98,
       backdrop: blend(c.backdrop, 0xe9a58d, 0.5),
+      title: blend(c.title, 0xa35f55, 0.5),
+      ink: 0x4b2f2c,
     ),
     DayTime.night => LightSetting._(
       sun: 0x9db2ff,
@@ -127,6 +133,8 @@ class LightSetting {
       cut: 0x3b4468,
       exposure: 1,
       backdrop: blend(0x1d2440, c.backdrop, 0.035),
+      title: blend(0x4a5586, c.title, 0.12),
+      ink: 0xeef0fa,
     ),
   };
 
@@ -150,6 +158,9 @@ class LightSetting {
   final int cut;
   final double exposure;
   final int backdrop;
+
+  /// The city's name behind the slab, and all smaller text.
+  final int title, ink;
 
   AmbientLight get ambient => AmbientLight.from(
     room,

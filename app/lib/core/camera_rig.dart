@@ -3,7 +3,7 @@ import 'dart:math' as math;
 /// Frames the slab the way the concept does. A [zoom] above 1 comes closer,
 /// and [shift] slides the view towards the front of the room.
 class CameraRig {
-  CameraRig(double aspect, {this.zoom = 1, this.shift = 0})
+  CameraRig(this.aspect, {this.zoom = 1, this.shift = 0, this.tilt = 0})
     : slim = aspect < 0.8,
       distance =
           math.max(
@@ -22,11 +22,16 @@ class CameraRig {
   /// The renderer fades shadows out over the last tenth of their distance.
   static const shadowFade = 0.1;
 
+  /// Width of the picture over its height.
+  final double aspect;
   final bool slim;
   final double distance;
   final double zoom, shift;
 
-  double get pitch => slim ? 0.62 : 0.56;
+  /// Radians added to the usual angle.
+  final double tilt;
+
+  double get pitch => (slim ? 0.62 : 0.56) + tilt;
 
   /// The height the camera looks at, which rises as it comes closer.
   double get targetHeight {
@@ -52,6 +57,14 @@ class CameraRig {
   (double, double, double) targetAt(double yaw) {
     final (x, z) = orbit(0, shift, yaw);
     return (x, targetHeight, z);
+  }
+
+  /// The direction seen at ([across], [up]) in the picture, which run from -1
+  /// to 1, starting from [positionAt].
+  (double, double, double) directionAt(double across, double up, double yaw) {
+    final side = across * _tan * aspect, rise = up * _tan;
+    final (x, z) = orbit(side, -math.cos(pitch) - rise * math.sin(pitch), yaw);
+    return (x, -math.sin(pitch) + rise * math.cos(pitch), z);
   }
 
   /// Direction the sunlight travels.

@@ -21,6 +21,7 @@ dev_dependencies:
 
 flutter:
   assets:
+    - assets/fonts/OFL.txt
     - flutter_scene_generated/
     - path: flutter_scene_generated/metal_ios/
       platforms:
@@ -36,4 +37,13 @@ flutter:
     - path: flutter_scene_generated/opengl_es/
       platforms:
         - web
+  fonts:
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/Montserrat-500.ttf
+          weight: 500
+        - asset: assets/fonts/Montserrat-600.ttf
+          weight: 600
+        - asset: assets/fonts/Montserrat-800.ttf
+          weight: 800
   uses-material-design: true

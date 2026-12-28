@@ -44,6 +44,8 @@ abstract final class Palette {
   static const pave = 0xf0e7d8;
   static const line = 0xfbf7ef;
   static const turf = 0xc3d3a0;
+  static const grass = 0xaec48a;
+  static const iron = 0x8f99a6;
   static const firLight = 0x5d9079;
   static const firDark = 0x4c806b;
 

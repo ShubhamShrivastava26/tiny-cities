@@ -1,24 +1,22 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tiny_cities/core/cities/kit_city.dart';
 import 'package:tiny_cities/core/cities/kolkata.dart';
-import 'package:tiny_cities/core/cities/speed_city.dart';
 import 'package:tiny_cities/core/mesh_data.dart';
 import 'package:tiny_cities/core/mover_mesh.dart';
 import 'package:tiny_cities/core/slab.dart';
 
 void main() {
-  final kit = KitCity.build();
+  final city = Kolkata.build();
 
   test('is the same every time', () {
-    expect(KitCity.build().still.positions, kit.still.positions);
-    expect(KitCity.build().movers.corners, kit.movers.corners);
+    expect(Kolkata.build().still.positions, city.still.positions);
+    expect(Kolkata.build().movers.corners, city.movers.corners);
   });
 
   test('nothing still hangs over the edge of the slab', () {
     // The base swells by its bevel.
-    final p = kit.still.positions;
+    final p = city.still.positions;
     var furthest = 0.0;
     for (var i = 0; i < p.length; i += 3) {
       furthest = math.max(furthest, math.max(p[i].abs(), p[i + 2].abs()));
@@ -28,8 +26,8 @@ void main() {
 
   test('has glass, lit windows, lamps and water', () {
     final finishes = {
-      for (var i = 3; i < kit.still.colors.length; i += 4)
-        kit.still.colors[i].toInt(),
+      for (var i = 3; i < city.still.colors.length; i += 4)
+        city.still.colors[i].toInt(),
     };
     expect(
       finishes,
@@ -39,8 +37,8 @@ void main() {
 
   test('buildings grow from the nearest corner, and the slab is there', () {
     final births = {
-      for (var i = 3; i < kit.still.anchors.length; i += 4)
-        kit.still.anchors[i],
+      for (var i = 3; i < city.still.anchors.length; i += 4)
+        city.still.anchors[i],
     };
     expect(births, contains(MeshData.alwaysThere));
     final growing = births.where((b) => b > MeshData.alwaysThere);
@@ -49,12 +47,12 @@ void main() {
   });
 
   test('every corner that moves knows its mover', () {
-    final c = kit.movers.corners;
+    final c = city.movers.corners;
     final numbers = {
       for (var i = 18; i < c.length; i += MoverMesh.floats) c[i].toInt(),
     };
     expect(numbers, {for (var i = 0; i < Kolkata.movers().length; i++) i});
-    expect(kit.movers.indices.reduce(math.max), kit.movers.cornerCount - 1);
+    expect(city.movers.indices.reduce(math.max), city.movers.cornerCount - 1);
   });
 
   test("Kolkata's movers follow the concept's paths", () {
@@ -73,9 +71,8 @@ void main() {
     expect(bz, closeTo(-17, 1e-9));
   });
 
-  test('the speed test is as heavy as the heaviest city', () {
-    final city = SpeedCity.build();
-    expect(city.triangleCount * 2, inInclusiveRange(335000, 365000));
-    expect(SpeedCity.movers(), hasLength(26));
+  test('stays within what the phone can draw', () {
+    // Everything is drawn twice, once for its shadow.
+    expect(city.triangleCount * 2, lessThan(350000));
   });
 }

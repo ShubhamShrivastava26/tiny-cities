@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiny_cities/core/camera_rig.dart';
-import 'package:tiny_cities/core/cities/speed_city.dart';
+import 'package:tiny_cities/core/cities/kolkata.dart';
 import 'package:tiny_cities/core/slab.dart';
 
 void main() {
@@ -44,7 +44,7 @@ void main() {
     // Sunlight drops 34 units for every 33.1 it travels sideways.
     final (sx, sy, sz) = CameraRig.sunAt(0);
     final slope = math.sqrt(sx * sx + sz * sz) / -sy;
-    final p = SpeedCity.build().still.positions;
+    final p = Kolkata.build().still.positions;
     var furthest = 0.0;
     for (var i = 0; i < p.length; i += 3) {
       final out = math.sqrt(p[i] * p[i] + p[i + 2] * p[i + 2]);
