@@ -1,0 +1,8 @@
+.DS_Store
+.idea/
+.vscode/
+*.iml
+.dart_tool/
+build/
+.flutter-plugins-dependencies
+node_modules/
