@@ -28,6 +28,12 @@ void main() {
     }
   });
 
+  test('a vehicle is drawn until its last part has left the slab', () {
+    expect(isOverSlab(13.5, 0.5, 0.75, cutHalf), isTrue);
+    expect(isOverSlab(13.8, 0.5, 0.75, cutHalf), isFalse);
+    expect(isOverSlab(0.5, -13.8, 0.75, cutHalf), isFalse);
+  });
+
   test('crossing vehicles never touch', () {
     for (var t = 0.0; t < 24; t += 0.02) {
       final along = <(double, double)>[], across = <(double, double)>[];

@@ -67,4 +67,19 @@ void main() {
     expect(volume(mesh), inExclusiveRange(7.2, 8 - corners));
     expectSound(mesh);
   });
+
+  test('reach is the furthest point along x or z', () {
+    final mesh = (MeshBuilder()..box(0.5, 0, 0, 1, 9, 3, 0xffffff)).build();
+    expect(mesh.reach, closeTo(1.5, 1e-6));
+  });
+
+  test('merging keeps every mesh, in order', () {
+    final a = (MeshBuilder()..box(0, 0, 0, 1, 1, 1, 0xff0000)).build();
+    final b = (MeshBuilder()..box(4, 0, 0, 1, 2, 1, 0x00ff00)).build();
+    final merged = MeshData.merge([a, b]);
+    expect(merged.triangleCount, a.triangleCount + b.triangleCount);
+    expect(merged.positions, [...a.positions, ...b.positions]);
+    expect(merged.normals, [...a.normals, ...b.normals]);
+    expect(merged.colors, [...a.colors, ...b.colors]);
+  });
 }

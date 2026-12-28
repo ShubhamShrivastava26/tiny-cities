@@ -12,6 +12,8 @@ dependencies:
   flutter_scene: 0.25.1
   hooks: ^2.2.0
   material_ui: ^1.1.0
+  vector_math: ^2.4.4
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -31,9 +31,9 @@ const benchPlan = [
     options: RenderOptions(shadows: false),
   ),
   BenchStep(
-    'Turning, full look',
+    'Turning, 75% resolution',
     seconds: 60,
-    options: RenderOptions(fullLook: true),
+    options: RenderOptions(scale: 0.75),
   ),
   BenchStep('Keeping warm', seconds: 30, measured: false),
   BenchStep('Turning, after 5 minutes', seconds: 60),
@@ -42,11 +42,21 @@ const benchPlan = [
 /// Changes one thing at a time to show what each part of the picture costs.
 const comparePlan = [
   BenchStep('Warm-up', seconds: 8, measured: false),
-  BenchStep('As tested', seconds: 8, options: RenderOptions()),
+  BenchStep('Light material', seconds: 8),
   BenchStep(
-    'Floor around the slab only',
+    'One frame at a time',
     seconds: 8,
-    options: RenderOptions(floor: ShadowFloor.aroundSlab),
+    options: RenderOptions(framesAhead: 1),
+  ),
+  BenchStep(
+    'Renderer material, as first tested',
+    seconds: 8,
+    options: RenderOptions(
+      look: Look.standard,
+      floor: ShadowFloor.wholeScreen,
+      shadowSize: 2048,
+      shadowFilter: DirectionalShadowFilter.bilinearPcf,
+    ),
   ),
   BenchStep(
     'No floor',
@@ -54,19 +64,14 @@ const comparePlan = [
     options: RenderOptions(floor: ShadowFloor.none),
   ),
   BenchStep(
-    'Smaller shadow map',
+    'Larger shadow map',
     seconds: 8,
-    options: RenderOptions(shadowSize: 1024),
+    options: RenderOptions(shadowSize: 1536),
   ),
   BenchStep(
-    'Fixed shadow filter',
+    'Every house on its own',
     seconds: 8,
-    options: RenderOptions(shadowFilter: DirectionalShadowFilter.fixedPcf),
-  ),
-  BenchStep(
-    'Variance shadow filter',
-    seconds: 8,
-    options: RenderOptions(shadowFilter: DirectionalShadowFilter.vsm),
+    options: RenderOptions(merged: false),
   ),
   BenchStep('Half the houses', seconds: 8, options: RenderOptions(houses: 0.5)),
   BenchStep(
@@ -74,26 +79,14 @@ const comparePlan = [
     seconds: 8,
     options: RenderOptions(smoothEdges: false),
   ),
+  BenchStep('85% resolution', seconds: 8, options: RenderOptions(scale: 0.85)),
   BenchStep('75% resolution', seconds: 8, options: RenderOptions(scale: 0.75)),
-  BenchStep(
-    'Small floor, 75% resolution',
-    seconds: 8,
-    options: RenderOptions(floor: ShadowFloor.aroundSlab, scale: 0.75),
-  ),
   BenchStep(
     'No shadows or floor',
     seconds: 8,
     options: RenderOptions(shadows: false, floor: ShadowFloor.none),
   ),
-  BenchStep(
-    'No shadows or floor, 75% resolution',
-    seconds: 8,
-    options: RenderOptions(
-      shadows: false,
-      floor: ShadowFloor.none,
-      scale: 0.75,
-    ),
-  ),
+  BenchStep('Half resolution', seconds: 8, options: RenderOptions(scale: 0.5)),
 ];
 
 /// The milestone passes when both plain turning runs hold a steady 60.

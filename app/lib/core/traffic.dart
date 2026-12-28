@@ -37,6 +37,12 @@ class Lane {
   }
 }
 
+/// Whether any part of a vehicle at ([x], [z]) is still over a slab reaching
+/// [half] from its centre. The shader flattens what is past the edge, so a
+/// vehicle that is wholly past it must not be drawn at all.
+bool isOverSlab(double x, double z, double reach, double half) =>
+    x.abs() - reach < half && z.abs() - reach < half;
+
 /// Two lanes each way on two crossing roads.
 const testLanes = [
   Lane(alongX: true, offset: -0.55, direction: 1, phase: 0),

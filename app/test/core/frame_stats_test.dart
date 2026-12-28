@@ -50,6 +50,19 @@ void main() {
     expect(result.steady60, isFalse);
   });
 
+  test('rare long pauses are reported, though they pass', () {
+    final recorder = FrameRecorder();
+    var time = 0.0;
+    for (var i = 0; i < 1000; i++) {
+      time += i == 300 || i == 700 ? 5 * vsync : vsync;
+      recorder.tick(time, 0);
+    }
+    final result = recorder.finish('pauses');
+    expect(result.steady60, isTrue);
+    expect(result.lateFrames, 2);
+    expect(result.longestGapSeen, closeTo(5 * vsync, 0.01));
+  });
+
   test('an empty run does not pass', () {
     expect(FrameRecorder().finish('empty').steady60, isFalse);
   });

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// The value below which [fraction] of [values] fall.
 double percentile(List<double> values, double fraction) {
   if (values.isEmpty) return 0;
@@ -52,6 +54,8 @@ class FrameRecorder {
       gapMedian: percentile(_gaps, 0.5),
       gap95: percentile(_gaps, 0.95),
       gap99: percentile(_gaps, 0.99),
+      longestGapSeen: _gaps.fold(0, math.max),
+      lateFrames: _gaps.where((gap) => gap > RunResult.longestGap).length,
       buildMedian: percentile(builds, 0.5),
       build95: percentile(builds, 0.95),
       rasterMedian: percentile(rasters, 0.5),
@@ -70,6 +74,8 @@ class RunResult {
     required this.gapMedian,
     required this.gap95,
     required this.gap99,
+    required this.longestGapSeen,
+    required this.lateFrames,
     required this.buildMedian,
     required this.build95,
     required this.rasterMedian,
@@ -85,6 +91,11 @@ class RunResult {
   final String name;
   final double framesPerSecond;
   final double gapMedian, gap95, gap99;
+
+  /// The worst pause, and how many gaps ran over one frame. The 99% figure
+  /// hides a few long pauses.
+  final double longestGapSeen;
+  final int lateFrames;
   final double buildMedian, build95;
   final double rasterMedian, raster95;
   final int newFrames, repeatedFrames;
@@ -102,6 +113,8 @@ class RunResult {
       'gapMs': [round(gapMedian), round(gap95), round(gap99)],
       'buildMs': [round(buildMedian), round(build95)],
       'rasterMs': [round(rasterMedian), round(raster95)],
+      'longestGapMs': round(longestGapSeen),
+      'lateFrames': lateFrames,
       'newFrames': newFrames,
       'repeatedFrames': repeatedFrames,
       ...details,

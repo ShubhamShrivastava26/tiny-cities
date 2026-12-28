@@ -129,11 +129,7 @@ class _BenchScreenState extends State<BenchScreen> {
     } else {
       _motion.step(dt.clamp(0, 0.06));
     }
-    scene.update(
-      time: _time,
-      yaw: _motion.yaw,
-      turning: step?.turning ?? _motion.moving,
-    );
+    scene.update(time: _time, yaw: _motion.yaw);
     // Last, so that nothing above still acts on the finished step.
     if (step != null) {
       final seconds = _quick ? 5 : step.seconds;
@@ -251,16 +247,19 @@ class _BenchScreenState extends State<BenchScreen> {
                     selected: _options.shadows,
                     onSelected: (on) => setState(
                       () => _setOptions(
-                        RenderOptions(shadows: on, fullLook: _options.fullLook),
+                        RenderOptions(shadows: on, look: _options.look),
                       ),
                     ),
                   ),
                   FilterChip(
-                    label: const Text('Full look'),
-                    selected: _options.fullLook,
+                    label: const Text('Light material'),
+                    selected: _options.look == Look.light,
                     onSelected: (on) => setState(
                       () => _setOptions(
-                        RenderOptions(shadows: _options.shadows, fullLook: on),
+                        RenderOptions(
+                          shadows: _options.shadows,
+                          look: on ? Look.light : Look.standardFull,
+                        ),
                       ),
                     ),
                   ),

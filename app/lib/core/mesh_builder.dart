@@ -14,7 +14,40 @@ class MeshData {
   /// Linear RGBA.
   final Float32List colors;
 
+  /// All of [meshes] as one, for parts that never move apart. Every separate
+  /// mesh costs the renderer work and leftovers in every frame.
+  static MeshData merge(Iterable<MeshData> meshes) {
+    Float32List join(Float32List Function(MeshData) of) {
+      final parts = [for (final mesh in meshes) of(mesh)];
+      final all = Float32List(parts.fold(0, (sum, part) => sum + part.length));
+      var at = 0;
+      for (final part in parts) {
+        all.setAll(at, part);
+        at += part.length;
+      }
+      return all;
+    }
+
+    return MeshData(
+      join((mesh) => mesh.positions),
+      join((mesh) => mesh.normals),
+      join((mesh) => mesh.colors),
+    );
+  }
+
   int get triangleCount => positions.length ~/ 9;
+
+  /// How far the mesh stretches from its own centre along x or z.
+  double get reach {
+    var furthest = 0.0;
+    for (var i = 0; i < positions.length; i += 3) {
+      furthest = math.max(
+        furthest,
+        math.max(positions[i].abs(), positions[i + 2].abs()),
+      );
+    }
+    return furthest;
+  }
 }
 
 /// Collects flat-coloured shapes into one mesh.
