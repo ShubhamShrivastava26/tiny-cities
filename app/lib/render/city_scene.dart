@@ -73,7 +73,9 @@ class CityScene {
   late final CitySun _sun = CitySun(radius: _city.sunRadius);
   late final List<Mover> _movers = _city.movers();
   late final List<double> _reach;
-  late final MoverNodes _moverNodes;
+
+  /// The nodes that show each mover, and its number among them.
+  late final List<(MoverNodes, int)> _places;
   MoverNodes? _threadNodes;
   double _time = 0, _size = 1;
   late final int triangleCount;
@@ -128,8 +130,19 @@ class CityScene {
     scene.add(Node(mesh: Mesh(uploadMesh(model.still), _material)));
 
     _reach = model.reaches;
-    _moverNodes = MoverNodes(model.movers, model.reaches.length, _cutMaterial);
-    scene.add(_moverNodes.root);
+    final airy = _movers.where((mover) => !mover.shadow).length;
+    final solid = MoverNodes(model.movers, _movers.length - airy, _cutMaterial);
+    scene.add(solid.root);
+    MoverNodes? light;
+    if (airy > 0) {
+      light = MoverNodes(model.airy, airy, _cutMaterial, shadows: false);
+      scene.add(light.root);
+    }
+    var solids = 0, lights = 0;
+    _places = [
+      for (final mover in _movers)
+        mover.shadow ? (solid, solids++) : (light!, lights++),
+    ];
     if (_city.threads.isNotEmpty) {
       final builder = MeshBuilder();
       Thread.draw(builder);
@@ -258,7 +271,8 @@ class CityScene {
           scaleZ: size,
         );
       }
-      _moverNodes.place(i, place);
+      final (nodes, number) = _places[i];
+      nodes.place(number, place);
     }
     final (sx, sy, sz) = CameraRig.sunAt(yaw);
     _sun.direction = Vector3(sx, sy, sz);

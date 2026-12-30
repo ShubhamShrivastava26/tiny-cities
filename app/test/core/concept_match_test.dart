@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tiny_cities/core/cities/jaipur.dart';
 import 'package:tiny_cities/core/cities/kolkata.dart';
 import 'package:tiny_cities/core/cities/mumbai.dart';
+import 'package:tiny_cities/core/cities/shimla.dart';
 import 'package:tiny_cities/core/curve.dart';
 import 'package:tiny_cities/core/kit/details.dart';
 import 'package:tiny_cities/core/kit/houses.dart';
@@ -13,6 +14,7 @@ import 'package:tiny_cities/core/kit/vehicles.dart';
 import 'package:tiny_cities/core/landmarks/jaipur.dart';
 import 'package:tiny_cities/core/landmarks/kolkata.dart';
 import 'package:tiny_cities/core/landmarks/mumbai.dart';
+import 'package:tiny_cities/core/landmarks/shimla.dart';
 import 'package:tiny_cities/core/mesh_builder.dart';
 import 'package:tiny_cities/core/mover.dart';
 import 'package:tiny_cities/core/outline.dart';
@@ -137,6 +139,17 @@ final _models = <String, void Function(MeshBuilder)>{
     shop: Palette.teal,
     variant: 2,
   ),
+  'church': (k) => k.ridgeChurch(),
+  'lodge': (k) => k.hillLodge(),
+  'hill0': (k) => k.hillHouse(
+    1.72,
+    1.65,
+    2,
+    Palette.paper,
+    Palette.coral,
+    shop: Palette.coral,
+  ),
+  'hill1': (k) => k.hillHouse(1.72, 1.65, 1, Palette.sand, Palette.ochre),
   'terminus': (k) => k.grandTerminus(),
   'lighthouse': (k) => k.lighthouse(),
   'deco0': (k) => k.decoHouse(
@@ -189,8 +202,18 @@ void _comparePlaces(List<Mover> movers, List<List<num>?> places) {
       expect(size, 0, reason: 'mover $i');
       continue;
     }
+    // Only smoke changes its size as it goes; the rest are measured unscaled.
+    final [x, y, z, ...] = expected;
+    final length = math.sqrt(x * x + y * y + z * z);
+    if ((length - 1).abs() > 1e-4) {
+      expect(size, closeTo(length, 1e-4), reason: 'mover $i');
+    }
     for (final (j, from) in const [0, 1, 2, 4, 5, 6, 8, 9, 10].indexed) {
-      expect(m[from] / size, closeTo(expected[j], 1e-4), reason: 'mover $i');
+      expect(
+        m[from] / size,
+        closeTo(expected[j] / length, 1e-4),
+        reason: 'mover $i',
+      );
     }
     for (var j = 0; j < 3; j++) {
       expect(m[12 + j], closeTo(expected[9 + j], 1e-4), reason: 'mover $i');
@@ -219,6 +242,7 @@ void main() {
     ('kolkata', Kolkata.buildings, 302891.16, 215664, 0.781960621374641),
     ('jaipur', Jaipur.buildings, 384764.6, 273144, 0.22084432524668254),
     ('mumbai', Mumbai.buildings, 305674.96, 215016, 0.5794916272067892),
+    ('shimla', Shimla.buildings, 63165.62, 18696, 0.162315840442812),
   ]) {
     test('all of $name stands where it does in the concept', () {
       final k = MeshBuilder(random: SeededRandom.forCity(name));
@@ -244,6 +268,26 @@ void main() {
 
   test("Mumbai's movers are where they are in the concept", () {
     _comparePlaces(Mumbai.movers(), mumbaiPlaces);
+  });
+
+  test("Shimla's movers and snow are where they are in the concept", () {
+    final movers = Shimla.movers();
+    _comparePlaces(movers.sublist(0, movers.length - 120), shimlaPlaces);
+    final flakes = [
+      for (final mover in movers.sublist(movers.length - 120))
+        switch (mover.placeAt(7.3).columns) {
+          final m => [m[12], m[13], m[14], m[0]],
+        },
+    ];
+    final sum = [
+      for (var i = 0; i < 4; i++)
+        flakes.fold(0.0, (total, flake) => total + flake[i]),
+    ];
+    for (final (i, flake) in [...flakes.take(3), flakes.last, sum].indexed) {
+      for (var j = 0; j < 4; j++) {
+        expect(flake[j], closeTo(shimlaSnow[i][j], 1e-3), reason: '$i');
+      }
+    }
   });
 
   test("the gateway's wall is pierced as in the concept", () {

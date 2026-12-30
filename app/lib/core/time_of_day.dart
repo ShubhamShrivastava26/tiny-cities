@@ -55,6 +55,18 @@ class CityColors {
     sky: 0xf3faff,
   );
 
+  static const shimla = CityColors(
+    backdrop: 0xdbe4ee,
+    title: 0x97adc6,
+    slabTop: 0xcbd7e4,
+    slabMiddle: 0xb8c7d7,
+    slabBase: 0x93a8bf,
+    shadow: 0x4d6684,
+    occlusion: 0x62799a,
+    water: 0xa9cfe0,
+    sky: 0xf7fbff,
+  );
+
   final int backdrop, title;
   final int slabTop, slabMiddle, slabBase;
   final int shadow, occlusion, water, sky;

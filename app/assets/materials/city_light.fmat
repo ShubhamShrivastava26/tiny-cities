@@ -8,7 +8,7 @@
 //
 // What each corner carries besides its place, facing and colour:
 //   color.a     how it takes light: 0 matte, 1 glass, 2 lit window, 3 bulb,
-//               4 water, 5 the inside of a hull
+//               4 water, 5 the inside of a hull, 6 the same in any light
 //   tangent     the foot of its building or tree, and when that starts to grow
 //   uv.x        how much the wind moves it; for vehicles, 1 if it may leave
 //               the slab uncut
@@ -151,7 +151,7 @@ vertex {
     vec3 color = vertex.color.rgb;
     float finish = vertex.color.a;
     sheen = vec4(0.0);
-    if (finish > 4.5) mark = 1.0;
+    if (finish > 4.5 && finish < 5.5) mark = 1.0;
     if (finish > 0.5 && finish != 3.0 && finish < 4.5) {
       // Glass, lit windows and water mirror the room.
       vec3 v = normalize(vertex.camera_position - vertex.world_position);
@@ -187,6 +187,9 @@ vertex {
       room_light = vec4(room * color * (1.0 - share) *
                             (finish < 2.5 ? 1.21 : 1.0), mark);
       sun_light = material_params.sun_color.rgb * facing * color;
+    } else if (finish > 5.5) {
+      room_light = vec4(color, 0.0);
+      sun_light = vec3(0.0);
     } else {
       // The small constants stand in for the faint sheen of a rough surface.
       sheen.w = finish == 3.0 ? 1.2 : 0.0;

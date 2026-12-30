@@ -26,7 +26,7 @@ class MoverMesh {
         corners[at + 22] = 1;
       }
     }
-    return MoverMesh(corners, mesh.indices!);
+    return MoverMesh(corners, mesh.indices ?? Uint32List(0));
   }
 
   /// Numbers per corner, in the renderer's order: place 3, facing 3, two

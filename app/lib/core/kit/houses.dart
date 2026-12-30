@@ -219,6 +219,91 @@ extension Houses on MeshBuilder {
     }
   }
 
+  /// Shimla's houses: a steep tin roof with snow on it, its gable over the
+  /// front.
+  void hillHouse(
+    double width,
+    double depth,
+    int floors,
+    int walls,
+    int roof, {
+    int? shop,
+  }) {
+    const floor = 1.04, eaves = 0.22;
+    final h = floors * floor, rise = width * 0.5, half = width / 2;
+    box(0, -0.6, 0, width, h + 0.6, depth, walls, bevel: 0.03);
+    facade(width, depth, floors, Detail.sash, 0.68, 0.72, 0.96, floor: floor);
+    groundFloor(width, depth, shop: shop);
+    for (final z in [depth / 2, -depth / 2]) {
+      polygon(
+        [
+          [-half, h, z],
+          [half, h, z],
+          [0, h + rise, z],
+        ],
+        walls,
+        [0, h, 0],
+      );
+    }
+    detail(Detail.round, 0, h + 0.16, depth / 2, 0.4, 0.4);
+    final out = half + eaves, end = depth / 2 + eaves;
+    final low = h - eaves * rise / half;
+    for (final s in const [-1, 1]) {
+      // One sheet from a share [from] of the way up to the ridge, between two
+      // heights above the slope.
+      void sheet(double from, int color, double under, double over) {
+        List<double> point(double up, double lift, double z) => [
+          s * out * (1 - up),
+          low + (h + rise - low) * up + lift,
+          z,
+        ];
+        List<List<double>> slope(double lift) => [
+          point(from, lift, -end),
+          point(from, lift, end),
+          point(1, lift, end),
+          point(1, lift, -end),
+        ];
+        polygon(slope(over), color, [0, h - 9, 0]);
+        polygon(slope(under), color, [s * out, h + 9, 0]);
+        polygon(
+          [
+            point(from, under, -end),
+            point(from, under, end),
+            point(from, over, end),
+            point(from, over, -end),
+          ],
+          color,
+          [0, h, 0],
+        );
+        for (final z in [-end, end]) {
+          polygon(
+            [
+              point(from, under, z),
+              point(1, under, z),
+              point(1, over, z),
+              point(from, over, z),
+            ],
+            color,
+            [0, h, 0],
+          );
+        }
+      }
+
+      sheet(0, roof, 0, 0.12);
+      sheet(0.52, Palette.white, 0.11, 0.21);
+    }
+    box(
+      width * 0.24,
+      h + rise * 0.3,
+      -depth * 0.2,
+      0.26,
+      rise * 0.75,
+      0.26,
+      Palette.steel,
+      bevel: 0.02,
+    );
+  }
+
   /// Mumbai's seafront houses: rounded corners, wide windows and a stepped
   /// crest over the front.
   void decoHouse(

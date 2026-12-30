@@ -7,7 +7,7 @@ import 'traffic.dart';
 
 /// Something that moves on its own: its shape, and where it is at any time.
 class Mover {
-  const Mover(this.draw, this.placeAt, {this.free = false});
+  const Mover(this.draw, this.placeAt, {this.free = false, this.shadow = true});
 
   /// Vehicle [index] of [lane].
   factory Mover.inLane(
@@ -54,4 +54,6 @@ class Mover {
 
   /// Whether it may leave the slab without being cut at the edge.
   final bool free;
+
+  final bool shadow;
 }

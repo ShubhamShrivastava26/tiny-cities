@@ -49,6 +49,10 @@ abstract final class Palette {
   static const honey = 0xe6c48f;
   static const oldPink = 0xdd9484;
   static const palePink = 0xecbba9;
+  static const butter = 0xecd08d;
+  static const snow = 0xf4f6f9;
+  static const snowShade = 0xe6ebf2;
+  static const ice = 0xc4e0ee;
   static const string = 0xb29c92;
   static const firLight = 0x5d9079;
   static const firDark = 0x4c806b;

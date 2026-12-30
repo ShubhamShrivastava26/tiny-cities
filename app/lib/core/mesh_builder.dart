@@ -297,7 +297,7 @@ class MeshBuilder {
     double flatten = 1,
     Finish finish = Finish.matte,
   }) {
-    if (radius < 0.1 && finish != Finish.bulb) return;
+    if (radius < 0.1 && finish == Finish.matte) return;
     final (around, down) = radius > 0.35
         ? (24, 16)
         : (radius > 0.18 ? (16, 10) : (8, 6));

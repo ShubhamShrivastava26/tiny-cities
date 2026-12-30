@@ -41,8 +41,11 @@ extension Streets on MeshBuilder {
   );
 
   /// A raised block of pavement.
-  void block(Outline outline, {int color = Palette.pave}) =>
-      plate(outline, 0, color, height: 0.09, bevel: 0.03);
+  void block(
+    Outline outline, {
+    int color = Palette.pave,
+    double height = 0.09,
+  }) => plate(outline, 0, color, height: height, bevel: 0.03);
 
   /// A step of cut rock [height] high, with a [top] of its own colour.
   void terrace(Outline outline, double y, double height, int rock, int top) {

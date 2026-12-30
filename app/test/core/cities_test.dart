@@ -78,7 +78,7 @@ void _check(City scene) {
       out = math.max(out, math.sqrt(fx * fx + fz * fz));
     }
 
-    final movers = scene.movers();
+    final movers = scene.movers().where((mover) => mover.shadow);
     for (var turn = 0; turn < 16; turn++) {
       final (dx, dy, dz) = CameraRig.sunAt(turn * math.pi / 8);
       final m = SunBox.matrix(dx, dy, dz, 2048, radius: scene.sunRadius);
@@ -114,15 +114,18 @@ void _check(City scene) {
     expect(furthest, lessThanOrEqualTo(slabHalf + 0.1001));
   });
 
-  test('has glass, lit windows, lamps and water', () {
+  test('has glass, lit windows and lamps, and water but in the hills', () {
     final finishes = {
       for (var i = 3; i < city.still.colors.length; i += 4)
         city.still.colors[i].toInt(),
     };
-    expect(
-      finishes,
-      {for (final f in Finish.values) f.index}..remove(Finish.inside.index),
-    );
+    expect(finishes, {
+      Finish.matte.index,
+      Finish.glass.index,
+      Finish.window.index,
+      Finish.bulb.index,
+      if (scene != City.shimla) Finish.water.index,
+    });
   });
 
   test('buildings grow from the nearest corner, and the slab is there', () {
@@ -137,12 +140,19 @@ void _check(City scene) {
   });
 
   test('every corner that moves knows its mover', () {
-    final c = city.movers.corners;
-    final numbers = {
-      for (var i = 18; i < c.length; i += MoverMesh.floats) c[i].toInt(),
-    };
-    expect(numbers, {for (var i = 0; i < scene.movers().length; i++) i});
-    expect(city.movers.indices.reduce(math.max), city.movers.cornerCount - 1);
+    for (final (mesh, shadow) in [(city.movers, true), (city.airy, false)]) {
+      final count = scene.movers().where((m) => m.shadow == shadow).length;
+      if (count == 0) {
+        expect(mesh.cornerCount, 0);
+        continue;
+      }
+      final c = mesh.corners;
+      final numbers = {
+        for (var i = 18; i < c.length; i += MoverMesh.floats) c[i].toInt(),
+      };
+      expect(numbers, {for (var i = 0; i < count; i++) i});
+      expect(mesh.indices.reduce(math.max), mesh.cornerCount - 1);
+    }
   });
 
   test('stays within what the phone can draw', () {

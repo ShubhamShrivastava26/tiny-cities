@@ -14,6 +14,7 @@ class CityModel {
   const CityModel({
     required this.still,
     required this.movers,
+    required this.airy,
     required this.reaches,
     required this.heights,
     required this.contact,
@@ -24,17 +25,22 @@ class CityModel {
   factory CityModel.bake({
     required MeshBuilder still,
     MeshBuilder? water,
-    required Iterable<Mover> movers,
+    required List<Mover> movers,
     required Outline outline,
   }) {
     final mesh = still.build();
     final moving = [for (final mover in movers) _shape(mover, still.random)];
+    MoverMesh join({required bool shadow}) => MoverMesh.join([
+      for (final (i, mover) in movers.indexed)
+        if (mover.shadow == shadow) moving[i],
+    ]);
     return CityModel(
       still: MeshData.merge([
         mesh.shared(),
         if (water != null) water.build().shared(),
       ]),
-      movers: MoverMesh.join(moving),
+      movers: join(shadow: true),
+      airy: join(shadow: false),
       reaches: [for (final mesh in moving) mesh.reach],
       heights: toHalfFloats(OcclusionMap.bake([mesh]).texels),
       contact: ContactShadow.bake(outline),
@@ -54,8 +60,11 @@ class CityModel {
   /// Everything that stands still, as one mesh.
   final MeshData still;
 
-  /// Everything that moves, in the order it was given.
+  /// Everything that moves and casts a shadow, in the order it was given.
   final MoverMesh movers;
+
+  /// The movers without a shadow, such as smoke and snow.
+  final MoverMesh airy;
 
   /// How far each mover stretches from its own centre.
   final List<double> reaches;
@@ -66,5 +75,6 @@ class CityModel {
   /// A [ContactShadow].
   final Uint8List contact;
 
-  int get triangleCount => still.triangleCount + movers.triangleCount;
+  int get triangleCount =>
+      still.triangleCount + movers.triangleCount + airy.triangleCount;
 }

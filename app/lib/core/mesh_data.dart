@@ -21,7 +21,10 @@ enum Finish {
 
   /// The inside of an open hull on a vehicle, which the concept fills with the
   /// slab's flat colour, like the faces where its edge cuts one.
-  inside;
+  inside,
+
+  /// The same colour in any light, for falling snow.
+  unlit;
 
   double get code => index.toDouble();
 }
