@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../curve.dart';
 import '../mesh_builder.dart';
 import '../outline.dart';
 import '../palette.dart';
@@ -102,6 +103,27 @@ extension Streets on MeshBuilder {
         [point(s, -w), point(s, w), point(e, w), point(e, -w)],
         color,
         [x0, y - 1, z0],
+      );
+    }
+  }
+
+  /// A painted line along [path], in dashes [dash] long and as far apart.
+  void pathLine(Track path, double width, double y, {double? dash}) {
+    const parts = 160;
+    List<double> point(TrackPoint p, double side) => [
+      p.x - p.headZ * side,
+      y,
+      p.z + p.headX * side,
+    ];
+    for (var i = 0; i < parts; i++) {
+      final along = i / parts * path.length;
+      if (dash != null && along % (dash * 2) > dash) continue;
+      final a = path.at(along), b = path.at((i + 1) / parts * path.length);
+      final w = width / 2;
+      polygon(
+        [point(a, -w), point(a, w), point(b, w), point(b, -w)],
+        Palette.line,
+        [a.x, y - 1, a.z],
       );
     }
   }

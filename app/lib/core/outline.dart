@@ -47,6 +47,25 @@ Outline _between(List<double> a, List<double> b, double step) {
   ];
 }
 
+/// An open [path] carried straight on past both ends by [count] points, [step]
+/// apart.
+Outline extended(Outline path, int count, double step) {
+  Outline beyond(List<double> end, List<double> inner) {
+    final x = end[0] - inner[0], z = end[1] - inner[1];
+    final by = step / math.sqrt(x * x + z * z);
+    return [
+      for (var i = 1; i <= count; i++)
+        [end[0] + x * by * i, end[1] + z * by * i],
+    ];
+  }
+
+  return [
+    ...beyond(path.first, path[1]).reversed,
+    ...path,
+    ...beyond(path.last, path[path.length - 2]),
+  ];
+}
+
 /// A rectangle between two corners, rounded by [radius].
 Outline roundedRect(
   double x0,
@@ -145,7 +164,7 @@ Shape plateShape(Outline outline, {double height = 0, double bevel = 0}) {
   final side = area > 0 ? 1.0 : -1.0;
   final outward = [
     for (var i = 0; i < n; i++)
-      _outward(points[(i + n - 1) % n], points[i], points[(i + 1) % n], side),
+      outwardAt(points[(i + n - 1) % n], points[i], points[(i + 1) % n], side),
   ];
   if (height == 0) {
     lid(0, 0, true, outward);
@@ -195,8 +214,9 @@ Shape plateShape(Outline outline, {double height = 0, double bevel = 0}) {
   return Shape(positions, _smoothNormals(positions));
 }
 
-/// How far a point moves when every edge moves one unit outward.
-List<double> _outward(
+/// How far [p] moves when the edges on both sides of it move one unit outward.
+/// [side] is 1 when the outline runs with x turning towards z, else -1.
+List<double> outwardAt(
   List<double> before,
   List<double> p,
   List<double> after,

@@ -219,6 +219,46 @@ extension Houses on MeshBuilder {
     }
   }
 
+  /// Mumbai's seafront houses: rounded corners, wide windows and a stepped
+  /// crest over the front.
+  void decoHouse(
+    double width,
+    double depth,
+    int floors,
+    int walls,
+    int roof, {
+    int? shop,
+    int variant = 0,
+  }) {
+    const trim = Palette.white;
+    final h = floors * _floor, top = h + 0.1;
+    box(0, 0, 0, width, h, depth, walls, bevel: 0.22);
+    for (var i = 1; i < floors; i++) {
+      box(
+        0,
+        i * _floor - 0.07,
+        0.05,
+        width + 0.22,
+        0.09,
+        depth + 0.28,
+        trim,
+        bevel: 0,
+      );
+    }
+    facade(width, depth, floors, Detail.wide, 0.86, 0.62, 1);
+    groundFloor(width, depth, shop: shop);
+    final front = depth / 2;
+    box(0, h - 0.03, 0, width + 0.22, 0.14, depth + 0.22, trim, bevel: 0.04);
+    box(0, top, 0, width - 0.1, 0.05, depth - 0.1, roof, bevel: 0);
+    box(0, top, front - 0.16, width * 0.36, 0.62, 0.16, trim, bevel: 0.04);
+    box(0, top, front - 0.1, width * 0.16, 0.82, 0.16, roof, bevel: 0.04);
+    if (variant.isOdd) {
+      waterTank(width * 0.26, top, -depth * 0.2);
+    } else {
+      roofHut(-width * 0.16, top, -depth * 0.18);
+    }
+  }
+
   /// Kolkata's houses: green shutters, a balcony on every other one, and a
   /// hut, tank or garden on the roof depending on [variant].
   void bengalHouse(
@@ -321,8 +361,13 @@ extension Houses on MeshBuilder {
   }
 
   /// An office tower of glass between thin fins, with a garden on top.
-  void glassTower(double width, double depth, double height) {
-    const spacing = 0.3, fin = Palette.paper;
+  void glassTower(
+    double width,
+    double depth,
+    double height, {
+    int ribs = Palette.paper,
+  }) {
+    const spacing = 0.3;
     double length(Side side) => side.isOdd ? depth : width;
     box(0, 0, 0, width + 0.3, 0.9, depth + 0.3, Palette.stone, bevel: 0.04);
     for (var side = 0; side < 4; side++) {
@@ -362,7 +407,7 @@ extension Houses on MeshBuilder {
           side.isOdd ? 0.06 : 0.045,
           height - 0.9,
           side.isOdd ? 0.045 : 0.06,
-          fin,
+          ribs,
           bevel: 0,
         );
       }
@@ -389,7 +434,7 @@ extension Houses on MeshBuilder {
       }
     }
     for (var y = 1.5; y < height - 0.2; y += 0.6) {
-      box(0, y, 0, width + 0.05, 0.05, depth + 0.05, fin, bevel: 0);
+      box(0, y, 0, width + 0.05, 0.05, depth + 0.05, ribs, bevel: 0);
     }
     box(
       0,
@@ -398,7 +443,7 @@ extension Houses on MeshBuilder {
       width + 0.14,
       0.18,
       depth + 0.14,
-      fin,
+      ribs,
       bevel: 0.03,
     );
     final roof = height + 0.14;

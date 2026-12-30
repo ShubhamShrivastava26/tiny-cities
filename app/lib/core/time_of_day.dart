@@ -43,6 +43,18 @@ class CityColors {
     sky: 0xfff1ea,
   );
 
+  static const mumbai = CityColors(
+    backdrop: 0xcfe0e6,
+    title: 0x83a9b8,
+    slabTop: 0xc0d3da,
+    slabMiddle: 0xadc4cd,
+    slabBase: 0x8aa7b3,
+    shadow: 0x3f6374,
+    occlusion: 0x4f6a78,
+    water: 0x62b3cc,
+    sky: 0xf3faff,
+  );
+
   final int backdrop, title;
   final int slabTop, slabMiddle, slabBase;
   final int shadow, occlusion, water, sky;

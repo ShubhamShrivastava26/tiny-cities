@@ -1,5 +1,6 @@
 import 'cities/jaipur.dart';
 import 'cities/kolkata.dart';
+import 'cities/mumbai.dart';
 import 'city_model.dart';
 import 'mover.dart';
 import 'spot.dart';
@@ -41,7 +42,16 @@ class City {
     sunRadius: 21,
   );
 
-  static final all = [kolkata, jaipur];
+  static final mumbai = City._(
+    name: 'Mumbai',
+    tagline: 'Sea breeze, a curved bay and busy trains',
+    colors: Mumbai.colors,
+    build: Mumbai.build,
+    movers: Mumbai.movers,
+    spots: Mumbai.spots,
+  );
+
+  static final all = [kolkata, jaipur, mumbai];
 
   /// The city the app opens on. `--dart-define=CITY=Jaipur` picks another.
   static City get first => all.firstWhere(

@@ -4,10 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tiny_cities/core/camera_rig.dart';
 import 'package:tiny_cities/core/cities/kolkata.dart';
 import 'package:tiny_cities/core/city.dart';
+import 'package:tiny_cities/core/curve.dart';
 import 'package:tiny_cities/core/mesh_data.dart';
+import 'package:tiny_cities/core/mover.dart';
 import 'package:tiny_cities/core/mover_mesh.dart';
 import 'package:tiny_cities/core/slab.dart';
 import 'package:tiny_cities/core/sun_box.dart';
+import 'package:tiny_cities/core/traffic.dart';
 
 void main() {
   for (final city in City.all) {
@@ -28,6 +31,15 @@ void main() {
     expect(bx, closeTo(-4.7, 1e-9));
     expect(by, closeTo(-0.72, 1e-9));
     expect(bz, closeTo(-17, 1e-9));
+  });
+
+  test('a vehicle waits out of sight at the end of an open road', () {
+    final road = Track(const [(0, 0, 0), (1, 0, 0), (10, 0, 0)], closed: false);
+    final mover = Mover.onRoad((_) {}, road, start: 0, loop: 12);
+    double sizeAt(double along) => mover.placeAt(along / Lane.speed).columns[5];
+    expect(sizeAt(5), closeTo(0.8, 1e-9));
+    expect(sizeAt(11), 0);
+    expect(sizeAt(13), closeTo(0.8, 1e-9));
   });
 }
 

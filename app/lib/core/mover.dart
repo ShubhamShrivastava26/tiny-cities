@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'affine.dart';
+import 'curve.dart';
 import 'mesh_builder.dart';
 import 'traffic.dart';
 
@@ -22,6 +25,27 @@ class Mover {
       scaleX: scale,
       scaleY: scale,
       scaleZ: scale,
+    );
+  });
+
+  /// A vehicle on an open [road] that sets off from [start] and comes round
+  /// again after [loop]. It is out of sight from the road's end until then.
+  factory Mover.onRoad(
+    void Function(MeshBuilder) draw,
+    Track road, {
+    required double start,
+    required double loop,
+    double scale = 0.8,
+  }) => Mover(draw, (time) {
+    final along = (start + time * Lane.speed) % loop;
+    if (along >= road.length) return Affine.nowhere;
+    final p = road.at(along);
+    return Affine.sized(
+      p.x,
+      0.012,
+      p.z,
+      scale,
+      turn: math.atan2(p.headX, p.headZ),
     );
   });
 

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiny_cities/core/cities/jaipur.dart';
 import 'package:tiny_cities/core/cities/kolkata.dart';
+import 'package:tiny_cities/core/cities/mumbai.dart';
 import 'package:tiny_cities/core/curve.dart';
 import 'package:tiny_cities/core/kit/details.dart';
 import 'package:tiny_cities/core/kit/houses.dart';
@@ -11,10 +12,13 @@ import 'package:tiny_cities/core/kit/trees.dart';
 import 'package:tiny_cities/core/kit/vehicles.dart';
 import 'package:tiny_cities/core/landmarks/jaipur.dart';
 import 'package:tiny_cities/core/landmarks/kolkata.dart';
+import 'package:tiny_cities/core/landmarks/mumbai.dart';
 import 'package:tiny_cities/core/mesh_builder.dart';
+import 'package:tiny_cities/core/mover.dart';
 import 'package:tiny_cities/core/outline.dart';
 import 'package:tiny_cities/core/palette.dart';
 import 'package:tiny_cities/core/seeded_random.dart';
+import 'package:tiny_cities/core/shapes.dart';
 
 import 'concept_numbers.dart';
 
@@ -133,6 +137,19 @@ final _models = <String, void Function(MeshBuilder)>{
     shop: Palette.teal,
     variant: 2,
   ),
+  'terminus': (k) => k.grandTerminus(),
+  'lighthouse': (k) => k.lighthouse(),
+  'deco0': (k) => k.decoHouse(
+    1.95,
+    1.85,
+    3,
+    Palette.paper,
+    Palette.coral,
+    shop: Palette.coral,
+  ),
+  'deco1': (k) =>
+      k.decoHouse(1.95, 1.85, 2, Palette.sand, Palette.teal, variant: 1),
+  'tower2': (k) => k.glassTower(2.2, 2.2, 7, ribs: Palette.white),
 };
 
 List<double> _measure(MeshData mesh, Finish finish) {
@@ -162,7 +179,30 @@ void _compare(MeshData mesh, Finish finish, List<num> expected) {
   }
 }
 
+/// Checks where [movers] are after 7.3 seconds.
+void _comparePlaces(List<Mover> movers, List<List<num>?> places) {
+  expect(movers, hasLength(places.length));
+  for (final (i, expected) in places.indexed) {
+    final m = movers[i].placeAt(7.3).columns;
+    final size = math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
+    if (expected == null) {
+      expect(size, 0, reason: 'mover $i');
+      continue;
+    }
+    for (final (j, from) in const [0, 1, 2, 4, 5, 6, 8, 9, 10].indexed) {
+      expect(m[from] / size, closeTo(expected[j], 1e-4), reason: 'mover $i');
+    }
+    for (var j = 0; j < 3; j++) {
+      expect(m[12 + j], closeTo(expected[9 + j], 1e-4), reason: 'mover $i');
+    }
+  }
+}
+
 void main() {
+  // Its flat faces are cut into other triangles than the concept's, so the
+  // sums leave this wall out and a test of its own measures it.
+  Shape.cached('gateway wall', () => const Shape([], []));
+
   for (final MapEntry(key: name, value: finishes) in conceptShapes.entries) {
     if (!_models.containsKey(name)) continue;
     test('$name matches the concept', () {
@@ -178,6 +218,7 @@ void main() {
   for (final (name, build, births, sway, next) in [
     ('kolkata', Kolkata.buildings, 302891.16, 215664, 0.781960621374641),
     ('jaipur', Jaipur.buildings, 384764.6, 273144, 0.22084432524668254),
+    ('mumbai', Mumbai.buildings, 305674.96, 215016, 0.5794916272067892),
   ]) {
     test('all of $name stands where it does in the concept', () {
       final k = MeshBuilder(random: SeededRandom.forCity(name));
@@ -201,18 +242,39 @@ void main() {
     });
   }
 
-  test("Jaipur's movers are where they are in the concept", () {
-    final movers = Jaipur.movers();
-    for (final (i, expected) in jaipurPlaces.indexed) {
-      final m = movers[i].placeAt(7.3).columns;
-      final size = math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
-      for (final (j, from) in const [0, 1, 2, 4, 5, 6, 8, 9, 10].indexed) {
-        expect(m[from] / size, closeTo(expected[j], 1e-4), reason: 'mover $i');
-      }
-      for (var j = 0; j < 3; j++) {
-        expect(m[12 + j], closeTo(expected[9 + j], 1e-4), reason: 'mover $i');
+  test("Mumbai's movers are where they are in the concept", () {
+    _comparePlaces(Mumbai.movers(), mumbaiPlaces);
+  });
+
+  test("the gateway's wall is pierced as in the concept", () {
+    final Shape(positions: p) = gatewayWall();
+    final sums = List<double>.filled(10, 0);
+    for (var i = 0; i < p.length; i += 9) {
+      final [a, b, c] = [
+        for (var k = 0; k < 9; k += 3) p.sublist(i + k, i + k + 3),
+      ];
+      final u = [for (var k = 0; k < 3; k++) b[k] - a[k]];
+      final v = [for (var k = 0; k < 3; k++) c[k] - a[k]];
+      final n = [
+        for (var k = 0; k < 3; k++)
+          u[(k + 1) % 3] * v[(k + 2) % 3] - u[(k + 2) % 3] * v[(k + 1) % 3],
+      ];
+      final area = math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) / 2;
+      sums[0] += area;
+      for (var k = 0; k < 3; k++) {
+        final middle = (a[k] + b[k] + c[k]) / 3;
+        sums[1 + k] += area * middle;
+        sums[4 + k] += n[k].abs() / 2;
+        sums[7 + k] += middle * n[k] / 2;
       }
     }
+    for (var i = 0; i < 10; i++) {
+      expect(sums[i], closeTo(gatewayWallNumbers[i], 1e-3), reason: '$i');
+    }
+  });
+
+  test("Jaipur's movers are where they are in the concept", () {
+    _comparePlaces(Jaipur.movers(), jaipurPlaces);
     for (final (i, points) in jaipurStrings.indexed) {
       final string = Jaipur.threads[i].placeAt(7.3, (0, 1, 5), 0.1);
       final a = string.point(0.5, 1, -0.5), b = string.point(0.5, 1, 0.5);
@@ -227,7 +289,6 @@ void main() {
         }
       }
     }
-    expect(movers, hasLength(jaipurPlaces.length));
   });
 
   test('round solids match the concept', () {
