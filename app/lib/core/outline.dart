@@ -33,6 +33,20 @@ Outline roundCorners(Outline points, double radius) {
   return result;
 }
 
+/// [outline] with extra points, about [step] apart, along its long sides.
+Outline withSteps(Outline outline, double step) => [
+  for (final (i, a) in outline.indexed)
+    ..._between(a, outline[(i + 1) % outline.length], step),
+];
+
+Outline _between(List<double> a, List<double> b, double step) {
+  final x = b[0] - a[0], z = b[1] - a[1];
+  final n = math.max(1, (math.sqrt(x * x + z * z) / step).round());
+  return [
+    for (var j = 0; j < n; j++) [a[0] + x * j / n, a[1] + z * j / n],
+  ];
+}
+
 /// A rectangle between two corners, rounded by [radius].
 Outline roundedRect(
   double x0,

@@ -147,6 +147,78 @@ extension Houses on MeshBuilder {
     box(x, y + 0.62, z, 0.94, 0.07, 0.84, Palette.stone, bevel: 0);
   }
 
+  /// A small open pavilion under a dome.
+  void chhatri(double x, double y, double z, double radius, int color) {
+    const stone = Palette.paper;
+    for (final i in const [-1, 1]) {
+      for (final j in const [-1, 1]) {
+        cylinder(
+          x + i * radius * 0.62,
+          y,
+          z + j * radius * 0.62,
+          0.07,
+          radius * 1.05,
+          stone,
+          top: 0.06,
+          sides: 6,
+        );
+      }
+    }
+    final width = radius * 1.7;
+    box(x, y - 0.02, z, width, 0.1, width, stone, bevel: 0);
+    cylinder(
+      x,
+      y + radius * 1.02,
+      z,
+      radius * 1.28,
+      0.1,
+      stone,
+      top: radius * 1.1,
+      sides: 12,
+    );
+    dome(x, y + radius * 1.08, z, radius * 0.84, color);
+  }
+
+  /// Jaipur's houses: arched windows, and a pavilion, a hut or two small
+  /// pavilions on the roof depending on [variant].
+  void pinkHouse(
+    double width,
+    double depth,
+    int floors,
+    int walls,
+    int roof, {
+    int? shop,
+    int variant = 0,
+  }) {
+    final h = floors * _floor;
+    box(0, 0, 0, width, h, depth, walls, bevel: 0.04);
+    for (var i = 1; i < floors; i++) {
+      box(
+        0,
+        i * _floor - 0.05,
+        0,
+        width + 0.1,
+        0.08,
+        depth + 0.1,
+        Palette.paper,
+        bevel: 0,
+      );
+    }
+    facade(width, depth, floors, Detail.arch, 0.62, 0.72, 0.84);
+    groundFloor(width, depth, shop: shop, door: Detail.archDoor);
+    flatRoof(width, depth, h, roof);
+    final top = h + 0.12;
+    switch (variant % 3) {
+      case 0:
+        chhatri(0, top, 0, 0.46, Palette.ochre);
+      case 1:
+        roofHut(-width * 0.18, top, -depth * 0.14);
+      default:
+        chhatri(-width * 0.28, top, depth * 0.2, 0.3, Palette.paper);
+        chhatri(width * 0.28, top, depth * 0.2, 0.3, Palette.paper);
+    }
+  }
+
   /// Kolkata's houses: green shutters, a balcony on every other one, and a
   /// hut, tank or garden on the roof depending on [variant].
   void bengalHouse(

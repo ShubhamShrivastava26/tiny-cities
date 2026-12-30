@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../core/city.dart';
 import '../core/frame_stats.dart';
 import '../core/motion.dart';
-import '../core/palette.dart';
 import '../render/city_scene.dart';
 import '../render/city_view.dart';
 import 'bench_plan.dart';
@@ -52,7 +51,7 @@ class _BenchScreenState extends State<BenchScreen> {
   void initState() {
     super.initState();
     SchedulerBinding.instance.addTimingsCallback(_onTimings);
-    CityScene.load(City.kolkata).then(
+    CityScene.load(City.first).then(
       (scene) {
         if (!mounted) return scene.dispose();
         setState(() => _scene = scene);
@@ -169,7 +168,7 @@ class _BenchScreenState extends State<BenchScreen> {
   Widget build(BuildContext context) {
     final scene = _scene;
     return Scaffold(
-      backgroundColor: const Color(0xff000000 | Palette.backdrop),
+      backgroundColor: Color(0xff000000 | City.first.colors.backdrop),
       body: Stack(
         fit: StackFit.expand,
         children: [

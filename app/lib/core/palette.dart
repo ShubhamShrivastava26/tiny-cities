@@ -46,6 +46,10 @@ abstract final class Palette {
   static const turf = 0xc3d3a0;
   static const grass = 0xaec48a;
   static const iron = 0x8f99a6;
+  static const honey = 0xe6c48f;
+  static const oldPink = 0xdd9484;
+  static const palePink = 0xecbba9;
+  static const string = 0xb29c92;
   static const firLight = 0x5d9079;
   static const firDark = 0x4c806b;
 

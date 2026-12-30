@@ -177,6 +177,36 @@ ShapeGrid sphereGrid(
   return grid;
 }
 
+/// Part of a ring one unit in radius, standing upright, with a round section
+/// [thickness] in radius.
+ShapeGrid ringGrid(
+  double thickness,
+  int round,
+  int along, {
+  double sweep = _tau,
+}) {
+  final grid = ShapeGrid();
+  for (var j = 0; j <= round; j++) {
+    final v = j / round * _tau;
+    final out = math.cos(v), side = math.sin(v);
+    for (var i = 0; i <= along; i++) {
+      final u = i / along * sweep;
+      final c = math.cos(u), s = math.sin(u);
+      final r = 1 + thickness * out;
+      grid.add(r * c, r * s, thickness * side, out * c, out * s, side);
+    }
+  }
+  for (var j = 1; j <= round; j++) {
+    for (var i = 1; i <= along; i++) {
+      final a = (along + 1) * j + i - 1, b = a - along - 1;
+      grid
+        ..triangle(a, b, a + 1)
+        ..triangle(b, b + 1, a + 1);
+    }
+  }
+  return grid;
+}
+
 /// A profile of `(radius, height)` points spun round the vertical axis.
 ShapeGrid latheGrid(
   List<(double, double)> profile,

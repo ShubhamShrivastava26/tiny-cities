@@ -30,7 +30,12 @@ MeshGeometry uploadMesh(MeshData mesh) {
 /// A draw per mover, or per kind of mover, leaves so much behind in every
 /// frame that clearing it up freezes the picture for 80 ms every few seconds.
 class MoverNodes {
-  MoverNodes(MoverMesh movers, int count, Material material) {
+  MoverNodes(
+    MoverMesh movers,
+    int count,
+    Material material, {
+    bool shadows = true,
+  }) {
     final skin = Skin();
     for (var i = 0; i < count; i++) {
       final joint = Node();
@@ -48,7 +53,10 @@ class MoverNodes {
         ),
         material,
       )
-      ..skin = skin;
+      ..skin = skin
+      ..shadowCastingMode = shadows
+          ? ShadowCastingMode.on
+          : ShadowCastingMode.off;
   }
 
   final Node root = Node();

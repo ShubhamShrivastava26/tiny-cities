@@ -28,6 +28,39 @@ class Affine {
     ]);
   }
 
+  /// [place] with one [scale] for every axis.
+  factory Affine.sized(
+    double x,
+    double y,
+    double z,
+    double scale, {
+    double pitch = 0,
+    double turn = 0,
+    double roll = 0,
+  }) => Affine.place(
+    x,
+    y,
+    z,
+    pitch: pitch,
+    turn: turn,
+    roll: roll,
+    scaleX: scale,
+    scaleY: scale,
+    scaleZ: scale,
+  );
+
+  /// Lays the x, y and z axes along any three directions, from [origin].
+  factory Affine.axes(
+    (double, double, double) x,
+    (double, double, double) y,
+    (double, double, double) z,
+    (double, double, double) origin,
+  ) => Affine._([
+    x.$1, y.$1, z.$1, origin.$1, //
+    x.$2, y.$2, z.$2, origin.$2, //
+    x.$3, y.$3, z.$3, origin.$3, //
+  ]);
+
   static const identity = Affine._([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
 
   /// Shrinks everything to nothing, to hide it.

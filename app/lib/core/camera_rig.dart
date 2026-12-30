@@ -45,6 +45,9 @@ class CameraRig {
   /// Far enough that the fade only starts behind the scene.
   double get shadowDistance => (distance + reach) / (1 - shadowFade);
 
+  /// How much of the scene one point covers in a picture [height] points high.
+  double sizeOfPoint(double height) => distance * _tan * 2 / height;
+
   /// The camera orbits instead of the city turning, so world space stays fixed
   /// to the slab. A city yaw of `a` is the same picture as the camera and sun
   /// going round by `-a`.

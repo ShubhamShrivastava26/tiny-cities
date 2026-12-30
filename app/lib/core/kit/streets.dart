@@ -43,6 +43,33 @@ extension Streets on MeshBuilder {
   void block(Outline outline, {int color = Palette.pave}) =>
       plate(outline, 0, color, height: 0.09, bevel: 0.03);
 
+  /// A step of cut rock [height] high, with a [top] of its own colour.
+  void terrace(Outline outline, double y, double height, int rock, int top) {
+    plate(outline, y, rock, height: height, bevel: 0.07);
+    var cx = 0.0, cz = 0.0;
+    for (final [x, z, ...] in outline) {
+      cx += x / outline.length;
+      cz += z / outline.length;
+    }
+    plate(
+      [for (final [x, z, ...] in outline) _towards(x, z, cx, cz, 0.12)],
+      y + height + 0.004,
+      top,
+    );
+  }
+
+  static List<double> _towards(
+    double x,
+    double z,
+    double cx,
+    double cz,
+    double by,
+  ) {
+    final dx = x - cx, dz = z - cz;
+    final share = by / math.sqrt(dx * dx + dz * dz);
+    return [x - dx * share, z - dz * share];
+  }
+
   /// A flat stripe from ([x0], [z0]) to ([x1], [z1]), dashed by [dash] as
   /// `(length, gap)`.
   void stripe(

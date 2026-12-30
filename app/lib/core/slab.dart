@@ -9,7 +9,7 @@ const cutHalf = slabHalf - 0.02;
 
 /// How far from the centre the city's shadow can fall on the ground, whichever
 /// way the sun comes from.
-const shadowReach = 31.0;
+const shadowReach = 34.0;
 
 /// The square slab three of the cities stand on.
 Outline squareSlab() =>

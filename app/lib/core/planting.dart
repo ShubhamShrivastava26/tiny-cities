@@ -16,17 +16,18 @@ extension Planting on MeshBuilder {
   }) => object(x, y, z, draw, turn: turn, scale: scale, birth: birth(x, z));
 
   /// Plants a row of trees at `(x, z)`, each turned and sized a little
-  /// differently.
+  /// differently. [heights] gives each its own ground instead of [y].
   void trees(
     void Function() draw,
     List<(double, double)> places, {
     double scale = 1,
     double y = 0.09,
+    List<double>? heights,
   }) {
     for (final (i, (x, z)) in places.indexed) {
       object(
         x,
-        y,
+        heights?[i] ?? y,
         z,
         draw,
         turn: i * 2.4,

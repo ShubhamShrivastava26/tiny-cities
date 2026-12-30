@@ -41,7 +41,7 @@ class CityScreen extends StatefulWidget {
 }
 
 class _CityScreenState extends State<CityScreen> {
-  final City _city = City.kolkata;
+  final City _city = City.first;
   final CityMotion _motion = CityMotion()..open();
   CityScene? _scene;
   Object? _error;

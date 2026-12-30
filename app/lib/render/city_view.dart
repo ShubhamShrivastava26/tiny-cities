@@ -99,7 +99,11 @@ class _CityViewState extends State<CityView> {
         final motion = _motion..resize(box.maxWidth, box.maxHeight);
         final view = SceneView(
           widget.scene.scene,
-          cameraBuilder: (_) => widget.scene.camera(_rig(box), motion.yaw),
+          cameraBuilder: (_) => widget.scene.camera(
+            _rig(box),
+            motion.yaw,
+            box.maxHeight * MediaQuery.devicePixelRatioOf(context),
+          ),
           onTick: widget.onTick,
           // Prepares every shader before the first picture, or the first
           // use of each would freeze it.

@@ -31,6 +31,18 @@ class CityColors {
     sky: Palette.sky,
   );
 
+  static const jaipur = CityColors(
+    backdrop: 0xf3d9cd,
+    title: 0xcf9482,
+    slabTop: 0xecc4b2,
+    slabMiddle: 0xe0b09c,
+    slabBase: 0xc48f7a,
+    shadow: 0x96513f,
+    occlusion: 0x8f4f40,
+    water: 0x7fb0ae,
+    sky: 0xfff1ea,
+  );
+
   final int backdrop, title;
   final int slabTop, slabMiddle, slabBase;
   final int shadow, occlusion, water, sky;

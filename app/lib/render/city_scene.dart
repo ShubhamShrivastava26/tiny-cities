@@ -16,7 +16,9 @@ import '../core/occlusion_map.dart';
 import '../core/palette.dart';
 import '../core/slab.dart';
 import '../core/spot.dart';
+import '../core/mover_mesh.dart';
 import '../core/studio_light.dart';
+import '../core/thread.dart';
 import '../core/time_of_day.dart';
 import '../core/traffic.dart';
 import 'city_sun.dart';
@@ -68,10 +70,12 @@ class CityScene {
   final FmatMaterial _material;
   final FmatMaterial _cutMaterial;
   final FmatMaterial _ground;
-  final CitySun _sun = CitySun();
+  late final CitySun _sun = CitySun(radius: _city.sunRadius);
   late final List<Mover> _movers = _city.movers();
   late final List<double> _reach;
   late final MoverNodes _moverNodes;
+  MoverNodes? _threadNodes;
+  double _time = 0, _size = 1;
   late final int triangleCount;
 
   static Future<CityScene> load(City city, {DayTime time = DayTime.day}) async {
@@ -126,6 +130,21 @@ class CityScene {
     _reach = model.reaches;
     _moverNodes = MoverNodes(model.movers, model.reaches.length, _cutMaterial);
     scene.add(_moverNodes.root);
+    if (_city.threads.isNotEmpty) {
+      final builder = MeshBuilder();
+      Thread.draw(builder);
+      final band = builder.build().shared();
+      // The edge of the slab does not cut them.
+      band.sways.fillRange(0, band.sways.length, 1);
+      final count = _city.threads.length;
+      final nodes = _threadNodes = MoverNodes(
+        MoverMesh.join(List.filled(count, band)),
+        count,
+        _cutMaterial,
+        shadows: false,
+      );
+      scene.add(nodes.root);
+    }
 
     // Catches the slab's shadows and is otherwise invisible, so the backdrop
     // and title behind the scene show through.
@@ -222,6 +241,8 @@ class CityScene {
   void update({required double time, required double yaw, double grown = 99}) {
     final t = ((grown - 0.7) / 1).clamp(0.0, 1.0);
     final size = t * t * (3 - 2 * t);
+    _time = time;
+    _size = size;
     for (final (i, mover) in _movers.indexed) {
       var place = mover.placeAt(time);
       final (x, _, z) = place.point(0, 0, 0);
@@ -257,10 +278,24 @@ class CityScene {
     }
   }
 
-  Camera camera(CameraRig rig, double yaw) {
+  /// The camera for a picture [height] pixels high.
+  Camera camera(CameraRig rig, double yaw, double height) {
     _sun.shadowMaxDistance = rig.shadowDistance;
     final (x, y, z) = rig.positionAt(yaw);
     final (tx, ty, tz) = rig.targetAt(yaw);
+    for (final (i, thread) in _city.threads.indexed) {
+      _threadNodes!.place(
+        i,
+        _size < 1
+            ? Affine.nowhere
+            : thread.placeAt(
+                _time,
+                (x - tx, y - ty, z - tz),
+                // Just over one pixel, so it never breaks up.
+                rig.sizeOfPoint(height) * 1.2,
+              ),
+      );
+    }
     return PerspectiveCamera(
       fovRadiansY: CameraRig.fieldOfView,
       position: Vector3(x, y, z),

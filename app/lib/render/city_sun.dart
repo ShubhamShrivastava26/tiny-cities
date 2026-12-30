@@ -5,7 +5,7 @@ import '../core/sun_box.dart';
 
 /// The sun, with its shadow map fitted to the slab instead of the view.
 class CitySun extends DirectionalLight {
-  CitySun()
+  CitySun({this.radius = SunBox.slabRadius})
     : super(
         castsShadow: true,
         shadowCascadeCount: 1,
@@ -19,6 +19,9 @@ class CitySun extends DirectionalLight {
         cacheStaticShadows: false,
       );
 
+  /// Half the width of the space the shadow map covers.
+  final double radius;
+
   @override
   List<ShadowCascade> computeCascades(
     Camera camera,
@@ -29,12 +32,12 @@ class CitySun extends DirectionalLight {
     return [
       ShadowCascade(
         lightSpaceMatrix: Matrix4.fromList(
-          SunBox.matrix(d.x, d.y, d.z, shadowMapResolution),
+          SunBox.matrix(d.x, d.y, d.z, shadowMapResolution, radius: radius),
         ),
         splitDistance: shadowMaxDistance,
-        boxSize: SunBox.radius * 2,
+        boxSize: radius * 2,
         center: Vector3(0, SunBox.centreHeight, 0),
-        radius: SunBox.radius,
+        radius: radius,
       ),
     ];
   }

@@ -6,8 +6,8 @@ import 'dart:math' as math;
 /// on the same sun rays. Fitting the box to the slab instead of the screen
 /// gives every shadow several times more detail from the same map.
 abstract final class SunBox {
-  /// Just reaches the slab's corners and the tallest roofs from any side.
-  static const radius = 19.0;
+  /// Just reaches a slab's corners and the tallest roofs from any side.
+  static const slabRadius = 19.0;
 
   /// Height of the box's centre, between the slab's underside and the roofs.
   static const centreHeight = 2.4;
@@ -17,7 +17,13 @@ abstract final class SunBox {
 
   /// The matrix from world space to the shadow map, column by column, for
   /// light travelling along ([dx], [dy], [dz]). It snaps to whole texels.
-  static List<double> matrix(double dx, double dy, double dz, int resolution) {
+  static List<double> matrix(
+    double dx,
+    double dy,
+    double dz,
+    int resolution, {
+    double radius = slabRadius,
+  }) {
     final length = math.sqrt(dx * dx + dy * dy + dz * dz);
     final (fx, fy, fz) = (dx / length, dy / length, dz / length);
     final level = math.sqrt(fx * fx + fz * fz);
@@ -28,7 +34,7 @@ abstract final class SunBox {
       return t + (texel.roundToDouble() - texel) / resolution * 2;
     }
 
-    const depth = 1 / (radius * (_towardsSun + _pastCity));
+    final depth = 1 / (radius * (_towardsSun + _pastCity));
     final ty = snap(-uy * centreHeight / radius);
     final tz = (-fy * centreHeight + radius * _towardsSun) * depth;
     return [

@@ -1,7 +1,10 @@
+import 'cities/jaipur.dart';
 import 'cities/kolkata.dart';
 import 'city_model.dart';
 import 'mover.dart';
 import 'spot.dart';
+import 'sun_box.dart';
+import 'thread.dart';
 import 'time_of_day.dart';
 
 /// A city the app can show.
@@ -13,6 +16,8 @@ class City {
     required this.build,
     required this.movers,
     required this.spots,
+    this.threads = const [],
+    this.sunRadius = SunBox.slabRadius,
   });
 
   static final kolkata = City._(
@@ -24,6 +29,26 @@ class City {
     spots: Kolkata.spots,
   );
 
+  static final jaipur = City._(
+    name: 'Jaipur',
+    tagline: 'Pink streets, a hill fort and a sky of kites',
+    colors: Jaipur.colors,
+    build: Jaipur.build,
+    movers: Jaipur.movers,
+    spots: Jaipur.spots,
+    threads: Jaipur.threads,
+    // The balloons float past the slab.
+    sunRadius: 21,
+  );
+
+  static final all = [kolkata, jaipur];
+
+  /// The city the app opens on. `--dart-define=CITY=Jaipur` picks another.
+  static City get first => all.firstWhere(
+    (city) => city.name == const String.fromEnvironment('CITY'),
+    orElse: () => kolkata,
+  );
+
   final String name, tagline;
   final CityColors colors;
 
@@ -33,4 +58,9 @@ class City {
 
   /// The buildings that answer a tap.
   final List<Spot> spots;
+
+  final List<Thread> threads;
+
+  /// How far from the middle of the slab things cast a shadow.
+  final double sunRadius;
 }

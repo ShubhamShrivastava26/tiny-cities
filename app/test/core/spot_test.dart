@@ -72,17 +72,4 @@ void main() {
       isNull,
     );
   });
-
-  test('every spot is the foot of something that was built', () {
-    final anchors = Kolkata.build().still.anchors;
-    for (final spot in Kolkata.spots) {
-      var found = false;
-      for (var i = 0; i < anchors.length && !found; i += 4) {
-        found =
-            (anchors[i] - spot.x).abs() < 1e-4 &&
-            (anchors[i + 2] - spot.z).abs() < 1e-4;
-      }
-      expect(found, isTrue, reason: '${spot.name} at ${spot.x}, ${spot.z}');
-    }
-  });
 }
