@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/city.dart';
 import '../core/frame_stats.dart';
-import '../core/motion.dart';
 import '../render/city_scene.dart';
-import '../render/city_view.dart';
+import '../ui/city_display.dart';
+import '../ui/city_show.dart';
 import 'bench_plan.dart';
 
 /// Starts the speed test on launch, so it can be run without touching the
@@ -20,7 +20,14 @@ const _quick = bool.fromEnvironment('QUICK_BENCH');
 
 /// Compares a few settings instead of running the full test.
 const _compare = bool.fromEnvironment('COMPARE_BENCH');
-const _plan = _compare ? comparePlan : benchPlan;
+
+/// Only goes from city to city.
+const _changing = bool.fromEnvironment('CHANGE_BENCH');
+const _plan = _compare
+    ? comparePlan
+    : _changing
+    ? changePlan
+    : benchPlan;
 
 class BenchScreen extends StatefulWidget {
   const BenchScreen({super.key});
@@ -33,12 +40,17 @@ class BenchScreen extends StatefulWidget {
 }
 
 class _BenchScreenState extends State<BenchScreen> {
-  static const _settleSeconds = 2.0;
+  /// Until a city that was changed to has finished growing.
+  static const _settleSeconds = 4.0;
 
-  final CityMotion _motion = CityMotion();
-  CityScene? _scene;
+  final CityShow _show = CityShow(null);
+  double _sinceChange = 0;
+
+  /// When each late frame of this step came, in seconds since the last change
+  /// or since the step began.
+  final List<double> _lateAt = [];
+  double _lastTick = 0;
   Object? _error;
-  double _time = 0;
 
   RenderOptions _options = const RenderOptions();
   int? _step;
@@ -54,7 +66,8 @@ class _BenchScreenState extends State<BenchScreen> {
     CityScene.load(City.first).then(
       (scene) {
         if (!mounted) return scene.dispose();
-        setState(() => _scene = scene);
+        setState(() => _show.scene = scene);
+        scene.prepareAll(City.all).ignore();
         if (_autoStart) _startBench();
       },
       onError: (Object error, StackTrace stack) {
@@ -67,7 +80,7 @@ class _BenchScreenState extends State<BenchScreen> {
   @override
   void dispose() {
     SchedulerBinding.instance.removeTimingsCallback(_onTimings);
-    _scene?.dispose();
+    _show.dispose();
     super.dispose();
   }
 
@@ -89,8 +102,10 @@ class _BenchScreenState extends State<BenchScreen> {
   }
 
   void _enterStep(int index) {
+    _sinceChange = 0;
     _step = index;
     _stepTime = 0;
+    _lateAt.clear();
     _recorder = null;
     _setOptions(_plan[index].options);
   }
@@ -99,37 +114,42 @@ class _BenchScreenState extends State<BenchScreen> {
     setState(() {
       _step = null;
       _recorder = null;
-      _motion.rest();
+      _show.motion.rest();
       _setOptions(const RenderOptions());
     });
   }
 
   void _setOptions(RenderOptions options) {
     _options = options;
-    _scene?.apply(options);
+    _show.scene?.apply(options);
   }
 
   void _onTick(Duration elapsed, double dt) {
-    final scene = _scene!;
-    _time += dt;
+    final now = elapsed.inMicroseconds / 1000;
+    final late = now - _lastTick > RunResult.longestGap;
+    _lastTick = now;
     final index = _step;
     final step = index == null ? null : _plan[index];
     if (step != null) {
       _stepTime += dt;
       // Skip the first moments of a step, while new shaders load.
       if (step.measured && _stepTime > _settleSeconds) {
-        (_recorder ??= FrameRecorder()).tick(
-          elapsed.inMicroseconds / 1000,
-          scene.repeatedImages,
-        );
+        (_recorder ??= FrameRecorder()).tick(now, _show.scene!.repeatedImages);
+        if (late) _lateAt.add(step.changing ? _sinceChange : _stepTime);
       }
     }
-    if (step?.turning ?? false) {
-      _motion.spin(0.5, dt);
-    } else {
-      _motion.step(dt.clamp(0, 0.06));
+    if (step != null && step.changing) {
+      _sinceChange += dt;
+      if (_sinceChange > changeEvery) {
+        _sinceChange = 0;
+        final next = City.all.indexOf(_show.change.chosen) + 1;
+        _show.choose(City.all[next % City.all.length]);
+      }
     }
-    scene.update(time: _time, yaw: _motion.yaw);
+    _show.advance(
+      dt.clamp(0, 0.06),
+      spin: (step?.turning ?? false) ? 0.5 : null,
+    );
     // Last, so that nothing above still acts on the finished step.
     if (step != null) {
       final seconds = _quick ? 5 : step.seconds;
@@ -140,7 +160,13 @@ class _BenchScreenState extends State<BenchScreen> {
   void _finishStep(BenchStep step) {
     final recorder = _recorder;
     if (recorder != null) {
-      final result = recorder.finish(step.name, details: _scene!.describe());
+      final result = recorder.finish(
+        '${_show.change.shown.name}: ${step.name}',
+        details: {
+          ..._show.scene!.describe(),
+          'lateAt': [for (final at in _lateAt) at.toStringAsFixed(2)],
+        },
+      );
       _results.add(result);
       debugPrint('TINY_CITIES_RUN ${jsonEncode(result.toJson())}');
     }
@@ -161,34 +187,29 @@ class _BenchScreenState extends State<BenchScreen> {
   }
 
   bool get _passed => _results
-      .where((r) => decidingRuns.contains(r.name))
+      .where((r) => decidingRuns.any(r.name.endsWith))
       .every((r) => r.steady60);
 
   @override
   Widget build(BuildContext context) {
-    final scene = _scene;
-    return Scaffold(
-      backgroundColor: Color(0xff000000 | City.first.colors.backdrop),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (scene != null)
-            CityView(
-              scene: scene,
-              motion: _motion,
-              onTick: _onTick,
-              touch: _step == null,
-            )
-          else
-            Center(
-              child: Text(
-                _error == null ? 'Building…' : 'Could not start: $_error',
-              ),
-            ),
-          if (scene != null) SafeArea(child: _controls()),
-          if (_done) SafeArea(child: _report()),
-        ],
-      ),
+    if (_show.scene == null) {
+      return Scaffold(
+        backgroundColor: Color(0xff000000 | City.first.colors.backdrop),
+        body: Center(
+          child: Text(
+            _error == null ? 'Building…' : 'Could not start: $_error',
+          ),
+        ),
+      );
+    }
+    return CityDisplay(
+      show: _show,
+      onTick: _onTick,
+      touch: _step == null,
+      children: [
+        SafeArea(child: _controls()),
+        if (_done) SafeArea(child: _report()),
+      ],
     );
   }
 
@@ -197,7 +218,8 @@ class _BenchScreenState extends State<BenchScreen> {
     return Align(
       alignment: Alignment.bottomCenter,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        // Above the picker.
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
         child: step != null
             ? Column(
                 mainAxisSize: MainAxisSize.min,

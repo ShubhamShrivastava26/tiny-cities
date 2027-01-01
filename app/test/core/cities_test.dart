@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tiny_cities/core/camera_rig.dart';
 import 'package:tiny_cities/core/cities/kolkata.dart';
 import 'package:tiny_cities/core/city.dart';
+import 'package:tiny_cities/core/city_change.dart';
 import 'package:tiny_cities/core/curve.dart';
 import 'package:tiny_cities/core/mesh_data.dart';
 import 'package:tiny_cities/core/mover.dart';
@@ -137,6 +138,8 @@ void _check(City scene) {
     final growing = births.where((b) => b > MeshData.alwaysThere);
     expect(growing.reduce(math.min), greaterThan(0));
     expect(growing.reduce(math.max), lessThan(2));
+    // Growing takes 1.15 seconds.
+    expect(growing.reduce(math.max) + 1.15, lessThan(CityChange.grownAfter));
   });
 
   test('every corner that moves knows its mover', () {

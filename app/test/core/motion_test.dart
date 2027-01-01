@@ -176,6 +176,21 @@ void main() {
     expect(hand.quarters, closeTo(0, 1e-4));
   });
 
+  test('opening again turns back from any side and drops the zoom', () {
+    final hand = Hand();
+    hand.motion.turnBy(2);
+    hand.motion.zoomBy(2);
+    hand.wait(4);
+    final before = hand.motion.yaw;
+    hand.motion.open();
+    expect(hand.motion.yaw, closeTo(before - 0.5, 1e-9));
+    expect(hand.motion.zoom, 1);
+    expect(hand.motion.shift, 0);
+    hand.wait(5);
+    expect(hand.quarters, closeTo(0, 1e-4));
+    expect(hand.motion.zoom, closeTo(1, 1e-9));
+  });
+
   test('a finger taken over by the system does not leave the city held', () {
     final hand = Hand();
     hand.motion

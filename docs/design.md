@@ -34,10 +34,14 @@ Springs are critically damped. The number is the angular frequency: higher is fa
 | Drag | 2.7 per screen width on phones |
 | Glide after release | Speed x 0.42, capped at 7 per second, then snaps to the nearest 90° view |
 | Turn settling | Spring 4.6 |
-| Opening turn | Spring 3.4, starting 0.5 before the home view |
+| Opening turn | Spring 3.4 (4.6 once the city has been touched), starting 0.5 before wherever it stood |
 | Zoom | Spring 9, range 0.92 to 3.4, double tap goes to 2.1 |
 | Pan while zoomed | Spring 10 |
-| City change | Buildings sink for 0.66 s, then the new city grows in |
+| City change | Buildings sink at 3.4 times the speed they grow; picture and title fade after 0.26 s; the new city takes over after 0.66 s and grows in |
+| Picture fade | Spring 13 out, 6 in, with the camera 7% further away while nothing shows |
+| Title fade | 0.35 s, `ease` |
+| Backdrop and title colour | 0.9 s, `ease`, from the moment the new city takes over |
+| Picker marker | 0.6 s, `cubic-bezier(0.2, 0.9, 0.25, 1)`; label colours 0.4 s, `ease` |
 | Traffic | 1.5 units per second, one vehicle every 12 s in each lane |
 
 Crossing lanes run half a period apart, so vehicles never meet at a junction.

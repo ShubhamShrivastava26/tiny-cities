@@ -10,10 +10,14 @@ class CityTitle extends StatelessWidget {
     required this.tagline,
     required this.color,
     required this.ink,
+    this.opacity = 1,
   });
 
   final String name, tagline;
   final Color color, ink;
+
+  /// How clearly all of it shows, from 0 to 1.
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
@@ -37,27 +41,42 @@ class CityTitle extends StatelessWidget {
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              name.toUpperCase(),
-              semanticsLabel: name,
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(
-                fontSize: [width * 0.16, height * 0.12, 122.0].reduce(math.min),
-                height: 0.95,
-                letterSpacing: -0.005 * width * 0.16,
-                fontWeight: FontWeight.w800,
-                color: color,
+            // Tinted afterwards: a text of a new colour is laid out again, and
+            // doing that for every frame of a change costs late frames.
+            child: ColorFiltered(
+              colorFilter: ColorFilter.mode(
+                color.withValues(alpha: opacity),
+                BlendMode.srcIn,
+              ),
+              child: Text(
+                name.toUpperCase(),
+                semanticsLabel: name,
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  fontSize: [
+                    width * 0.16,
+                    height * 0.12,
+                    122.0,
+                  ].reduce(math.min),
+                  height: 0.95,
+                  letterSpacing: -0.005 * width * 0.16,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
               ),
             ),
           ),
           const SizedBox(height: 10),
           SizedBox(
             width: _evenWidth(tagline, style, scaler, width * 0.88),
-            child: Text(
-              tagline,
-              textAlign: TextAlign.center,
-              textScaler: scaler,
-              style: style,
+            child: Opacity(
+              opacity: opacity,
+              child: Text(
+                tagline,
+                textAlign: TextAlign.center,
+                textScaler: scaler,
+                style: style,
+              ),
             ),
           ),
         ],
@@ -65,9 +84,27 @@ class CityTitle extends StatelessWidget {
     );
   }
 
+  static (Object, double)? _lastWidth;
+
   /// The narrowest width that needs no more lines than [widest] does, so that
-  /// no word is left alone on the last line.
+  /// no word is left alone on the last line. Remembered, as the title is built
+  /// for every frame of a change.
   static double _evenWidth(
+    String text,
+    TextStyle style,
+    TextScaler scaler,
+    double widest,
+  ) {
+    final asked = (text, style.fontSize, scaler, widest);
+    if (_lastWidth case (final before, final width) when before == asked) {
+      return width;
+    }
+    final width = _findEvenWidth(text, style, scaler, widest);
+    _lastWidth = (asked, width);
+    return width;
+  }
+
+  static double _findEvenWidth(
     String text,
     TextStyle style,
     TextScaler scaler,

@@ -38,4 +38,11 @@ void main() {
       expect(rig.near, greaterThan(0));
     }
   });
+
+  test('standing further back is not zoom', () {
+    final usual = CameraRig(0.5, zoom: 2),
+        away = CameraRig(0.5, zoom: 2, away: 1.07);
+    expect(away.distance, closeTo(usual.distance * 1.07, 1e-9));
+    expect(away.targetHeight, usual.targetHeight);
+  });
 }

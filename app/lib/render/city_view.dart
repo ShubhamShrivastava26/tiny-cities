@@ -9,6 +9,12 @@ import '../core/camera_rig.dart';
 import '../core/motion.dart';
 import 'city_scene.dart';
 
+/// Where a tap points into the city: a place and a direction.
+typedef TapIntoCity = void Function(
+  (double, double, double) from,
+  (double, double, double) towards,
+);
+
 /// Draws a [scene] and hands every touch to [motion].
 class CityView extends StatefulWidget {
   const CityView({
@@ -16,6 +22,7 @@ class CityView extends StatefulWidget {
     required this.scene,
     required this.motion,
     required this.onTick,
+    required this.cameraDistance,
     this.onTap,
     this.touch = true,
   });
@@ -26,12 +33,10 @@ class CityView extends StatefulWidget {
   /// Runs before every frame.
   final void Function(Duration elapsed, double dt) onTick;
 
-  /// Called with where a tap points into the city: a place and a direction.
-  final void Function(
-    (double, double, double) from,
-    (double, double, double) towards,
-  )?
-  onTap;
+  /// How much further away than usual the camera is, asked for every frame.
+  final double Function() cameraDistance;
+
+  final TapIntoCity? onTap;
   final bool touch;
 
   @override
@@ -76,6 +81,7 @@ class _CityViewState extends State<CityView> {
     zoom: _motion.zoom,
     shift: _motion.shift,
     tilt: _motion.tilt,
+    away: widget.cameraDistance(),
   );
 
   void _onUp(PointerUpEvent event, BoxConstraints box) {

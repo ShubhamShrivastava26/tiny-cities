@@ -7,6 +7,7 @@ class BenchStep {
     required this.seconds,
     this.turning = true,
     this.measured = true,
+    this.changing = false,
     this.options = const RenderOptions(),
   });
 
@@ -14,17 +15,36 @@ class BenchStep {
   final int seconds;
   final bool turning;
   final bool measured;
+
+  /// Whether to go from city to city all the time.
+  final bool changing;
   final RenderOptions options;
 }
 
-/// Warm up, measure standing still and turning, then turn again once the phone
-/// has been busy for five minutes.
+/// Seconds from one city to the next while they are changing: long enough for
+/// each to finish growing.
+const changeEvery = 4.0;
+
+/// The first city while the others are prepared, standing still and turning,
+/// then turning again once the phone has been busy for five minutes, and last
+/// the way from city to city.
 const benchPlan = [
-  BenchStep('Warm-up', seconds: 30, measured: false),
+  BenchStep('Preparing the others', seconds: 20, turning: false),
+  BenchStep('Warm-up', seconds: 10, measured: false),
   BenchStep('Still', seconds: 60, turning: false),
   BenchStep('Turning', seconds: 60),
   BenchStep('Keeping warm', seconds: 150, measured: false),
   BenchStep('Turning, after 5 minutes', seconds: 60),
+  BenchStep('Changing city', seconds: 60, turning: false, changing: true),
+];
+
+/// Only the way from city to city, over and over, to see whether the memory
+/// in use grows.
+const changePlan = [
+  BenchStep('Preparing the others', seconds: 20, turning: false),
+  BenchStep('Changing city', seconds: 60, turning: false, changing: true),
+  BenchStep('Changing city', seconds: 60, turning: false, changing: true),
+  BenchStep('Changing city', seconds: 60, turning: false, changing: true),
 ];
 
 /// Smaller shadow maps and simpler edges, one after the other.

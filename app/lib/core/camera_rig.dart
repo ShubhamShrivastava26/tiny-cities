@@ -1,16 +1,23 @@
 import 'dart:math' as math;
 
 /// Frames the slab the way the concept does. A [zoom] above 1 comes closer,
-/// and [shift] slides the view towards the front of the room.
+/// and [shift] slides the view towards the front of the room. An [away] above 1
+/// stands further back without counting as zoom.
 class CameraRig {
-  CameraRig(this.aspect, {this.zoom = 1, this.shift = 0, this.tilt = 0})
-    : slim = aspect < 0.8,
-      distance =
-          math.max(
-            (aspect < 0.8 ? 39.5 : 44) / 2 / _tan / aspect,
-            (aspect < 0.8 ? 40 : 36) / 2 / _tan,
-          ) /
-          zoom;
+  CameraRig(
+    this.aspect, {
+    this.zoom = 1,
+    this.shift = 0,
+    this.tilt = 0,
+    double away = 1,
+  }) : slim = aspect < 0.8,
+       distance =
+           math.max(
+             (aspect < 0.8 ? 39.5 : 44) / 2 / _tan / aspect,
+             (aspect < 0.8 ? 40 : 36) / 2 / _tan,
+           ) /
+           zoom *
+           away;
 
   static const fieldOfView = 12 * math.pi / 180;
   static final _tan = math.tan(fieldOfView / 2);

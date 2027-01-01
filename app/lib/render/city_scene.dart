@@ -1,26 +1,19 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_scene/scene.dart' hide MeshData;
 import 'package:vector_math/vector_math.dart';
 
 import '../core/affine.dart';
 import '../core/camera_rig.dart';
 import '../core/city.dart';
-import '../core/city_model.dart';
-import '../core/contact_shadow.dart';
 import '../core/mesh_builder.dart';
-import '../core/mover.dart';
-import '../core/occlusion_map.dart';
 import '../core/palette.dart';
 import '../core/slab.dart';
 import '../core/spot.dart';
-import '../core/mover_mesh.dart';
 import '../core/studio_light.dart';
-import '../core/thread.dart';
 import '../core/time_of_day.dart';
 import '../core/traffic.dart';
+import 'city_parts.dart';
 import 'city_sun.dart';
 import 'mover_nodes.dart';
 
@@ -60,105 +53,99 @@ class RenderOptions {
   final bool fineEdges;
 }
 
-/// One city, ready to show. Nothing outside this folder touches the 3D
-/// package.
+/// The studio every city is shown in: one light, one set of materials and one
+/// city at a time. Nothing outside this folder touches the 3D package.
 class CityScene {
-  CityScene._(this._city, this._material, this._cutMaterial, this._ground);
+  CityScene._(this._material, this._cutMaterial, this._ground) {
+    _furnish();
+  }
 
   final Scene scene = Scene();
-  final City _city;
   final FmatMaterial _material;
   final FmatMaterial _cutMaterial;
   final FmatMaterial _ground;
-  late final CitySun _sun = CitySun(radius: _city.sunRadius);
-  late final List<Mover> _movers = _city.movers();
-  late final List<double> _reach;
+  final CitySun _sun = CitySun();
+  final Map<City, Future<void>> _preparing = {};
+  final Map<City, CityParts> _ready = {};
+  late CityParts _shown;
+  bool _disposed = false;
+  double _time = 0;
 
-  /// The nodes that show each mover, and its number among them.
-  late final List<(MoverNodes, int)> _places;
-  MoverNodes? _threadNodes;
-  double _time = 0, _size = 1;
-  late final int triangleCount;
+  static const _day = DayTime.day;
 
-  static Future<CityScene> load(City city, {DayTime time = DayTime.day}) async {
+  /// Sets up the studio and shows [first].
+  static Future<CityScene> load(City first) async {
     // Built away from the UI thread, except on the web, which has only one.
-    final built = compute(_prepare, (city.build, city.colors, time));
+    final built = CityParts.build(first, _day);
+    built.ignore();
     await Scene.initializeStaticResources();
-    final material = await FmatMaterial.load(_still);
-    final cutMaterial = await FmatMaterial.load(_moving);
-    final ground = await loadFmatMaterial(
-      'assets/materials/ground_shadow.fmat',
+    final studio = CityScene._(
+      await FmatMaterial.load(_still),
+      await FmatMaterial.load(_moving),
+      await loadFmatMaterial('assets/materials/ground_shadow.fmat'),
     );
-    final (model, ambient) = await built;
-    return CityScene._(city, material, cutMaterial, ground)
-      .._assemble(model)
-      .._light(LightSetting.of(city.colors, time), ambient);
+    final parts = CityParts(first, _day, studio._material, studio._cutMaterial);
+    await parts.upload(await built);
+    studio
+      .._ready[first] = parts
+      .._place(parts);
+    return studio;
   }
 
-  static (CityModel, AmbientLight) _prepare(
-    (CityModel Function(), CityColors, DayTime) request,
-  ) {
-    final (build, colors, time) = request;
-    return (build(), LightSetting.of(colors, time).ambient);
+  City get city => _shown.city;
+
+  /// Whether [city] can be shown at once.
+  bool isReady(City city) => _ready.containsKey(city);
+
+  /// Gets [city] ready to [show]. Asking again changes nothing.
+  Future<void> prepare(City city) => _preparing[city] ??= _prepare(city);
+
+  /// Gets all [cities] ready side by side. One after the other would take
+  /// three times as long, and a city chosen early would be waited for.
+  Future<void> prepareAll(Iterable<City> cities) =>
+      Future.wait([for (final city in cities) prepare(city)]);
+
+  Future<void> _prepare(City city) async {
+    if (isReady(city)) return;
+    try {
+      final built = await CityParts.build(city, _day);
+      if (_disposed) return;
+      final parts = CityParts(city, _day, _material, _cutMaterial);
+      await parts.upload(built, spread: true);
+      if (!_disposed) _ready[city] = parts;
+    } catch (_) {
+      _preparing.remove(city)?.ignore();
+      rethrow;
+    }
   }
 
-  void _assemble(CityModel model) {
-    triangleCount = model.triangleCount;
-    final heights = Texture2D.fromData(
-      model.heights,
-      OcclusionMap.defaultSize,
-      OcclusionMap.defaultSize,
-      format: DataTextureFormat.rgba16Float,
-      sampling: TextureSampling.data,
-    );
+  /// Puts [city], which must be ready, in the place of the one before it.
+  void show(City city) {
+    if (city != _shown.city) {
+      scene.remove(_shown.root);
+      _place(_ready[city]!);
+    }
+    _bounce(Vector4(99, 99, -9, 0));
+  }
+
+  void _place(CityParts parts) {
+    _shown = parts;
+    _sun.radius = parts.city.sunRadius;
     for (final material in [_material, _cutMaterial]) {
       material.parameters
-        ..setTextureSource('occlusion_map', heights)
-        ..setColor('occlusion_color', _rgba(_city.colors.occlusion))
-        ..setFloat('half_width', cutHalf);
+        ..setTextureSource('occlusion_map', parts.heights)
+        ..setColor('occlusion_color', _rgba(parts.city.colors.occlusion));
     }
-    _ground.parameters.setTextureSource(
-      'contact_map',
-      Texture2D.fromData(
-        // One channel alone reads as black on OpenGL.
-        Uint32List.fromList([for (final v in model.contact) v * 0x01010101]),
-        ContactShadow.size,
-        ContactShadow.size,
-        sampling: TextureSampling.data,
-      ),
-    );
-    scene.add(Node(mesh: Mesh(uploadMesh(model.still), _material)));
+    _ground.parameters.setTextureSource('contact_map', parts.contact);
+    _light(parts.light, parts.ambient);
+    scene.add(parts.root);
+  }
 
-    _reach = model.reaches;
-    final airy = _movers.where((mover) => !mover.shadow).length;
-    final solid = MoverNodes(model.movers, _movers.length - airy, _cutMaterial);
-    scene.add(solid.root);
-    MoverNodes? light;
-    if (airy > 0) {
-      light = MoverNodes(model.airy, airy, _cutMaterial, shadows: false);
-      scene.add(light.root);
+  /// Sets up everything the cities share.
+  void _furnish() {
+    for (final material in [_material, _cutMaterial]) {
+      material.parameters.setFloat('half_width', cutHalf);
     }
-    var solids = 0, lights = 0;
-    _places = [
-      for (final mover in _movers)
-        mover.shadow ? (solid, solids++) : (light!, lights++),
-    ];
-    if (_city.threads.isNotEmpty) {
-      final builder = MeshBuilder();
-      Thread.draw(builder);
-      final band = builder.build().shared();
-      // The edge of the slab does not cut them.
-      band.sways.fillRange(0, band.sways.length, 1);
-      final count = _city.threads.length;
-      final nodes = _threadNodes = MoverNodes(
-        MoverMesh.join(List.filled(count, band)),
-        count,
-        _cutMaterial,
-        shadows: false,
-      );
-      scene.add(nodes.root);
-    }
-
     // Catches the slab's shadows and is otherwise invisible, so the backdrop
     // and title behind the scene show through.
     final disc = MeshBuilder()
@@ -255,11 +242,11 @@ class CityScene {
     final t = ((grown - 0.7) / 1).clamp(0.0, 1.0);
     final size = t * t * (3 - 2 * t);
     _time = time;
-    _size = size;
-    for (final (i, mover) in _movers.indexed) {
+    final CityParts(:movers, :places, :reach) = _shown;
+    for (final (i, mover) in movers.indexed) {
       var place = mover.placeAt(time);
       final (x, _, z) = place.point(0, 0, 0);
-      if (size == 0 || !mover.free && !isOverSlab(x, z, _reach[i], cutHalf)) {
+      if (size == 0 || !mover.free && !isOverSlab(x, z, reach[i], cutHalf)) {
         place = Affine.nowhere;
       } else if (size < 1) {
         place *= Affine.place(
@@ -271,7 +258,7 @@ class CityScene {
           scaleZ: size,
         );
       }
-      final (nodes, number) = _places[i];
+      final (nodes, number) = places[i];
       nodes.place(number, place);
     }
     final (sx, sy, sz) = CameraRig.sunAt(yaw);
@@ -286,9 +273,12 @@ class CityScene {
   }
 
   /// Makes the building at [spot] bounce, from [time] on.
-  void bounce(Spot spot, double time) {
+  void bounce(Spot spot, double time) =>
+      _bounce(Vector4(spot.x, spot.z, time, 0));
+
+  void _bounce(Vector4 bounce) {
     for (final material in [_material, _cutMaterial]) {
-      material.parameters.setVec4('bounce', Vector4(spot.x, spot.z, time, 0));
+      material.parameters.setVec4('bounce', bounce);
     }
   }
 
@@ -297,17 +287,15 @@ class CityScene {
     _sun.shadowMaxDistance = rig.shadowDistance;
     final (x, y, z) = rig.positionAt(yaw);
     final (tx, ty, tz) = rig.targetAt(yaw);
-    for (final (i, thread) in _city.threads.indexed) {
-      _threadNodes!.place(
+    for (final (i, thread) in _shown.city.threads.indexed) {
+      _shown.threads!.place(
         i,
-        _size < 1
-            ? Affine.nowhere
-            : thread.placeAt(
-                _time,
-                (x - tx, y - ty, z - tz),
-                // Just over one pixel, so it never breaks up.
-                rig.sizeOfPoint(height) * 1.2,
-              ),
+        thread.placeAt(
+          _time,
+          (x - tx, y - ty, z - tz),
+          // Just over one pixel, so it never breaks up.
+          rig.sizeOfPoint(height) * 1.2,
+        ),
       );
     }
     return PerspectiveCamera(
@@ -338,7 +326,10 @@ class CityScene {
     };
   }
 
-  void dispose() => scene.dispose();
+  void dispose() {
+    _disposed = true;
+    scene.dispose();
+  }
 
   static Rgba _rgba(int hex) => Rgba(
     ((hex >> 16) & 0xff) / 255,

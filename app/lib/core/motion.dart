@@ -56,8 +56,9 @@ class CityMotion {
   final Spring _shift = Spring(0), _tilt = Spring(0);
   double _yawTarget = home, _zoomTarget = 1, _shiftTarget = 0, _tiltTarget = 0;
 
-  /// How quickly the city turns to its target. Slower while it opens.
-  double _pace = 4.6;
+  /// How quickly the city turns to its target. Slower until it is first
+  /// touched.
+  double _pace = 3.4;
 
   final Map<int, (double, double)> _fingers = {};
   double _fingerSpeed = 0;
@@ -89,13 +90,14 @@ class CityMotion {
 
   bool get _slim => _width / _height < 0.8;
 
-  /// Starts a little to the side, and turns into place.
+  /// Starts a little to the side of wherever it is, and turns into the first
+  /// view. Any zoom is gone at once, so only do this while nothing shows.
   void open() {
-    _yaw
-      ..value = yaw - 0.5
-      ..velocity = 0;
+    _yaw.value -= 0.5;
     _yawTarget = home;
-    _pace = 3.4;
+    _fingerSpeed = 0;
+    _zoom.value = _zoomTarget = 1;
+    _shift.value = _shiftTarget = 0;
   }
 
   /// A [finger] lands. Times are in seconds, from any fixed moment.
@@ -180,7 +182,10 @@ class CityMotion {
   }
 
   /// Glides from wherever [spin] left it into a corner view.
-  void rest() => _settle(yaw);
+  void rest() {
+    _pace = 4.6;
+    _settle(yaw);
+  }
 
   /// Holds a fixed view, [quarters] turns away from the first.
   void holdView(int quarters, {double zoom = 1, double shift = 0}) {
